@@ -8,6 +8,7 @@ from app.api.routes import (
     ai,
     assessments,
     auth,
+    billing,
     careers,
     courses,
     google,
@@ -50,7 +51,7 @@ def create_app() -> FastAPI:
     for r in (public.router, auth.router, students.router, courses.router, assessments.router, ai.router,
               opportunities.router, google.router, admin.router, projects.router, skills.router, skills.public_router,
               mindcare.router, planner.router, admin_care.router, notifications.router, teacher.router, admin_users.router,
-              careers.router):
+              careers.router, billing.router, billing.admin_router):
         app.include_router(r, prefix=s.api_prefix)
     return app
 

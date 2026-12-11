@@ -29,6 +29,7 @@ from app.schemas.learning import (
     QuizOut,
     SourceOut,
 )
+from app.services.billing import ai_daily_limit
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 from app.services.rag import retrieve
 from app.services.tutor import QUIZ_SCHEMA, detect_language, quiz_prompt, system_prompt, title_from
@@ -55,8 +56,8 @@ def _used_today(db, user_id: uuid.UUID) -> int:
 
 def _check_limits(db, user: User) -> None:
     s = get_settings()
-    if _used_today(db, user.id) >= s.ai_messages_per_day:
-        raise ApiError(429, "ai_daily_limit", "You've reached today's AI Tutor limit. Please come back tomorrow.")
+    if _used_today(db, user.id) >= ai_daily_limit(db, user):
+        raise ApiError(429, "ai_daily_limit", "You've reached today's AI Tutor limit. Please come back tomorrow, or upgrade your plan for more.")
     wait = limiter.hit(f"ai:{user.id}", s.ai_messages_per_minute, 60)
     if wait is not None:
         raise ApiError(429, "rate_limited", "You're sending messages quickly. Please wait a moment.",
@@ -89,7 +90,7 @@ def _language(user: User, requested: str, text: str) -> Language:
 @router.get("/status", response_model=AIStatusOut)
 def status(user: CurrentUser, db: DbSession):
     s = get_settings()
-    return AIStatusOut(configured=s.ai_enabled, daily_limit=s.ai_messages_per_day, used_today=_used_today(db, user.id))
+    return AIStatusOut(configured=s.ai_enabled, daily_limit=ai_daily_limit(db, user), used_today=_used_today(db, user.id))
 
 
 @router.post("/chat", response_model=ChatOut)

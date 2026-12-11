@@ -17,6 +17,7 @@ const LINKS = [
   { href: "/levels", label: "Learning levels" },
   { href: "/features", label: "Features" },
   { href: "/opportunities", label: "Opportunities" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/contact", label: "Contact" },
 ];
 

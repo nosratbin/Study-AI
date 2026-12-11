@@ -867,3 +867,230 @@ export function timeAgo(iso: string): string {
   const n = Math.floor(s / div);
   return `${n} ${name}${n === 1 ? "" : "s"} ago`;
 }
+
+// ---------- Business & Revenue (billing, phase 1) ----------
+
+export type BillingCycle = "monthly" | "yearly";
+export type PaymentStatus = "initiated" | "paid" | "failed" | "canceled" | "refunded";
+export type PaymentProvider = "test" | "sslcommerz";
+
+export interface PlanFeature {
+  label: string;
+  /** Not shipped yet: shown as coming, never sold as available. */
+  soon: boolean;
+}
+
+export interface Plan {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  price_monthly: number;
+  price_yearly: number;
+  currency: string;
+  features: PlanFeature[];
+  limits: { ai_messages_per_day?: number | null };
+  contact_sales: boolean;
+  highlight: boolean;
+}
+
+export interface PlanAdmin extends Plan {
+  is_active: boolean;
+  is_public: boolean;
+  order_index: number;
+  active_subscribers: number;
+}
+
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  billing_cycle: BillingCycle;
+  status: "active" | "canceled" | "expired";
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  sponsored: boolean;
+  sponsor: string | null;
+}
+
+export interface Payment {
+  id: string;
+  tran_id: string;
+  plan_name: string;
+  billing_cycle: BillingCycle;
+  amount: number;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  currency: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  method: string | null;
+  failure_reason: string | null;
+  created_at: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  refund_reason: string | null;
+  invoice_id: string | null;
+}
+
+export interface AdminPayment extends Payment {
+  user_name: string;
+  user_email: string;
+}
+
+export interface BillingMe {
+  plan: Plan | null;
+  subscription: Subscription | null;
+  ai_daily_limit: number;
+  payments: Payment[];
+  test_mode: boolean;
+  payments_enabled: boolean;
+}
+
+export interface Checkout {
+  tran_id: string;
+  checkout_url: string;
+  provider: PaymentProvider;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  plan_name: string;
+  billing_cycle: BillingCycle;
+  amount: number;
+  currency: string;
+  period_start: string;
+  period_end: string;
+  billed_name: string;
+  billed_email: string;
+  issued_at: string;
+  note: string | null;
+  tran_id: string;
+  provider: PaymentProvider;
+  method: string | null;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  status: PaymentStatus;
+  refunded_at: string | null;
+}
+
+export interface Quote {
+  plan_slug: string;
+  billing_cycle: BillingCycle;
+  list_amount: number;
+  discount_amount: number;
+  amount: number;
+  coupon_code: string | null;
+  coupon_description: string | null;
+}
+
+export interface RevenueOverview {
+  currency: string;
+  test_mode: boolean;
+  provider: string;
+  total_revenue: number;
+  revenue_30d: number;
+  mrr: number;
+  arr: number;
+  active_subscribers: number;
+  paying_subscribers: number;
+  sponsored_subscribers: number;
+  paid_transactions: number;
+  failed_transactions_30d: number;
+  arpu: number;
+  conversion_rate: number | null;
+  churn_rate_30d: number;
+  new_paying_30d: number;
+  cac_30d: number | null;
+  ltv: number | null;
+  refunds_30d: number;
+  discounts_30d: number;
+  expenses_30d: number;
+  gross_profit_30d: number;
+  ai_cost_per_student_30d: number | null;
+  students: number;
+  plans: { slug: string; name: string; active_subscribers: number; mrr: number }[];
+  daily_revenue: { date: string; amount: number }[];
+}
+
+export type CouponKind = "percent" | "fixed";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  kind: CouponKind;
+  value: number;
+  plan_slugs: string[];
+  cycles: BillingCycle[];
+  max_redemptions: number | null;
+  per_user_limit: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  redemptions: number;
+  discount_total: number;
+  created_at: string;
+}
+
+export interface Scholarship {
+  id: string;
+  student_name: string;
+  student_email: string;
+  plan_name: string;
+  months: number;
+  sponsor: string | null;
+  note: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  status: "active" | "ended" | "revoked";
+  created_at: string;
+}
+
+export type ExpenseCategory = "ai_api" | "hosting" | "operations" | "marketing" | "salaries" | "other";
+
+export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
+  { value: "ai_api", label: "AI API" },
+  { value: "hosting", label: "Hosting" },
+  { value: "operations", label: "Operations" },
+  { value: "marketing", label: "Marketing" },
+  { value: "salaries", label: "Salaries" },
+  { value: "other", label: "Other" },
+];
+
+export interface Expense {
+  id: string;
+  category: ExpenseCategory;
+  description: string;
+  vendor: string | null;
+  amount: number;
+  incurred_on: string;
+  created_at: string;
+}
+
+export interface ReportRow {
+  label: string;
+  start: string;
+  end: string;
+  gross_revenue: number;
+  refunds: number;
+  net_revenue: number;
+  discounts: number;
+  transactions: number;
+  new_paying_students: number;
+  expenses: Record<ExpenseCategory, number>;
+  total_expenses: number;
+  profit: number;
+  margin: number | null;
+}
+
+export interface RevenueReport {
+  period: "monthly" | "quarterly" | "annual";
+  year: number;
+  currency: string;
+  rows: ReportRow[];
+  totals: Omit<ReportRow, "label" | "start" | "end">;
+}

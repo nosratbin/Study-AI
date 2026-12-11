@@ -115,6 +115,47 @@ class SupportRequestStatus(StrEnum):
     closed = "closed"
 
 
+# ---------- Billing (Business & Revenue module, phase 1) ----------
+
+
+class BillingCycle(StrEnum):
+    monthly = "monthly"
+    yearly = "yearly"
+
+
+class SubscriptionStatus(StrEnum):
+    active = "active"
+    canceled = "canceled"  # ended early: replaced by another plan, or ended by an admin
+    expired = "expired"  # the paid period ran out
+
+
+class PaymentStatus(StrEnum):
+    initiated = "initiated"
+    paid = "paid"
+    failed = "failed"
+    canceled = "canceled"
+    refunded = "refunded"
+
+
+class PaymentProvider(StrEnum):
+    test = "test"  # built-in test gateway: no money moves
+    sslcommerz = "sslcommerz"
+
+
+class CouponKind(StrEnum):
+    percent = "percent"
+    fixed = "fixed"  # BDT off
+
+
+class ExpenseCategory(StrEnum):
+    ai_api = "ai_api"
+    hosting = "hosting"
+    operations = "operations"
+    marketing = "marketing"
+    salaries = "salaries"
+    other = "other"
+
+
 def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     return SAEnum(
         enum_cls,
