@@ -14,6 +14,16 @@ from app.models.activity import (
     SavedOpportunity,
     SkillRecord,
 )
+from app.models.billing import (
+    Coupon,
+    CouponRedemption,
+    Expense,
+    Invoice,
+    Payment,
+    ScholarshipGrant,
+    Subscription,
+    SubscriptionPlan,
+)
 from app.models.career import Career, CareerGoal
 from app.models.enums import EducationLevel, Language, Role
 from app.models.growth import ProjectChallenge, StudyTask, SupportRequest, SupportResource
@@ -23,8 +33,8 @@ from app.models.user import EmailVerification, RevokedToken, StudentProfile, Tea
 
 __all__ = [
     "AIConversation", "AIMessage", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
-    "AuditLog", "Career", "CareerGoal", "Certificate", "ContactMessage", "Course", "EducationLevel", "EmailVerification", "GoogleConnection", "KnowledgeChunk", "Language",
-    "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Project",
-    "ProjectChallenge", "RevokedToken", "Role", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask",
-    "SupportRequest", "SupportResource", "TeacherProfile", "User",
+    "AuditLog", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Expense", "GoogleConnection", "Invoice", "KnowledgeChunk", "Language",
+    "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Payment", "Project",
+    "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask",
+    "Subscription", "SubscriptionPlan", "SupportRequest", "SupportResource", "TeacherProfile", "User",
 ]

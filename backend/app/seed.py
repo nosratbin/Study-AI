@@ -26,6 +26,7 @@ from app.models import Course, EducationLevel, Lesson, Role, StudentProfile, Tea
 from app.seed_assessments import seed_assessments
 from app.seed_careers import seed_careers
 from app.seed_opportunities import seed_opportunities
+from app.seed_plans import seed_plans
 from app.seed_challenges import seed_challenges
 from app.seed_full_courses import seed_catalog, seed_full_courses
 
@@ -154,6 +155,7 @@ def main() -> None:
         print(f"project challenges created: {seed_challenges(db)}")
         print(f"demo careers created: {seed_careers(db)}")
         print(f"verified opportunities created: {seed_opportunities(db)}")
+        print(f"subscription plans created: {seed_plans(db)}")
         if args.demo_users:
             seed_demo_users(db)
 
