@@ -1,4 +1,7 @@
+import os
+
 from fastapi import FastAPI
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
@@ -47,6 +50,9 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Client-Type", "X-Request-ID"],
     )
+    if os.environ.get("VERCEL"):
+        # Vercel imports app.main:app directly (no app.serve), and its edge sets X-Forwarded-For; the rate limiter needs the real IP.
+        app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")
     install_request_logging(app)
     install_error_handlers(app)
 
