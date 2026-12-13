@@ -402,7 +402,7 @@ export interface AdminOpportunity {
 
 /* ---------- Phase 3: Google Workspace ---------- */
 
-export type GoogleFeature = "drive" | "calendar";
+export type GoogleFeature = "drive" | "calendar" | "tasks";
 
 export interface GoogleStatus {
   configured: boolean;
@@ -684,6 +684,8 @@ export interface StudyTask {
   lesson_id: string | null;
   lesson_title: string | null;
   notes: string | null;
+  start_time: string | null;
+  google_synced: boolean;
 }
 
 export interface TaskSuggestion {
@@ -1634,4 +1636,39 @@ export interface InterviewReply {
   question: string | null;
   feedback: { overall: string; strengths: string[]; improvements: string[]; tips: string[]; disclaimer: string } | null;
   questions_left: number;
+}
+
+// ---------- Tracking board and scoreboard ----------
+
+export interface WorkSession {
+  id: string;
+  started_at: string;
+  minutes: number;
+  task_title: string | null;
+}
+
+export interface WeekTotals {
+  score: number;
+  tasks_done: number;
+  focus_minutes: number;
+  lessons_completed: number;
+}
+
+export interface TrackingBoard {
+  days: { day: string; tasks_done: number; focus_minutes: number; lessons_completed: number; assessments_taken: number; score: number }[];
+  current_streak: number;
+  best_streak: number;
+  this_week: WeekTotals;
+  last_week: WeekTotals;
+  sessions: WorkSession[];
+}
+
+export interface Scoreboard {
+  week_start: string;
+  my_score: number;
+  my_rank: number | null;
+  leaderboard: { rank: number; name: string; score: number; me: boolean }[];
+  achievements: { key: string; title: string; description: string; earned: boolean; progress: number; goal: number }[];
+  lifetime: Record<string, number>;
+  rules: string[];
 }

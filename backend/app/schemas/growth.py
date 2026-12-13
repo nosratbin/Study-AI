@@ -1,7 +1,7 @@
 """Schemas for Phase 4: Project Lab, Skill Passport, MindCare and Study Planner."""
 
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
 from urllib.parse import urlparse
 
@@ -371,6 +371,7 @@ class TaskIn(BaseModel):
     planned_minutes: int = Field(default=30, ge=5, le=480)
     lesson_id: uuid.UUID | None = None
     notes: text(0, 1000) | None = None
+    start_time: time | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -379,6 +380,7 @@ class TaskUpdate(BaseModel):
     planned_minutes: int | None = Field(default=None, ge=5, le=480)
     status: TaskStatus | None = None
     notes: text(0, 1000) | None = None
+    start_time: time | None = None
 
 
 class TaskOut(BaseModel):
@@ -391,6 +393,8 @@ class TaskOut(BaseModel):
     lesson_id: str | None
     lesson_title: str | None
     notes: str | None
+    start_time: time | None = None
+    google_synced: bool = False  # a copy is in the student's Google Tasks list
 
 
 class TaskSuggestion(BaseModel):
@@ -407,3 +411,69 @@ class PlannerSummary(BaseModel):
     tasks_done: int
     tasks_total: int
     streak_days: int  # consecutive days up to today with at least one finished task
+
+
+# ---------- Focus sessions, tracking board, scoreboard ----------
+
+
+class SessionIn(BaseModel):
+    minutes: int = Field(ge=1, le=240)
+    task_id: uuid.UUID | None = None
+
+
+class SessionOut(BaseModel):
+    id: str
+    started_at: datetime
+    minutes: int
+    task_title: str | None
+
+
+class DayRow(BaseModel):
+    day: date
+    tasks_done: int
+    focus_minutes: int
+    lessons_completed: int
+    assessments_taken: int
+    score: int
+
+
+class WeekTotals(BaseModel):
+    score: int
+    tasks_done: int
+    focus_minutes: int
+    lessons_completed: int
+
+
+class TrackingOut(BaseModel):
+    days: list[DayRow]  # the last 30 days, oldest first
+    current_streak: int
+    best_streak: int
+    this_week: WeekTotals
+    last_week: WeekTotals
+    sessions: list[SessionOut]  # the 10 most recent
+
+
+class LeaderRow(BaseModel):
+    rank: int
+    name: str  # first name and last initial
+    score: int
+    me: bool = False
+
+
+class Achievement(BaseModel):
+    key: str
+    title: str
+    description: str
+    earned: bool
+    progress: int
+    goal: int
+
+
+class ScoreboardOut(BaseModel):
+    week_start: date
+    my_score: int
+    my_rank: int | None
+    leaderboard: list[LeaderRow]
+    achievements: list[Achievement]
+    lifetime: dict[str, int]
+    rules: list[str]

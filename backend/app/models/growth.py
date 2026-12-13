@@ -5,9 +5,9 @@ academic or dashboard code.
 """
 
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, time
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, SmallInteger, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, SmallInteger, String, Text, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -58,6 +58,20 @@ class StudyTask(IdMixin, TimestampMixin, Base):
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     lesson_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lessons.id", ondelete="SET NULL"))
     notes: Mapped[str | None] = mapped_column(Text)
+    start_time: Mapped[time | None] = mapped_column(Time)  # optional slot on the calendar (Dhaka time)
+    google_task_id: Mapped[str | None] = mapped_column(String(128))  # its copy in the student's Google Tasks list
+
+
+class WorkSession(IdMixin, TimestampMixin, Base):
+    """A focus-timer session the student finished. Feeds the tracking board and the scoreboard."""
+
+    __tablename__ = "work_sessions"
+    __table_args__ = (Index("ix_work_sessions_user_started", "user_id", "started_at"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    task_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("study_tasks.id", ondelete="SET NULL"))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    minutes: Mapped[int] = mapped_column(SmallInteger)
 
 
 # ---------- MindCare ----------

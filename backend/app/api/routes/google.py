@@ -62,7 +62,7 @@ def _status(db, user: User) -> GoogleStatus:
     conn = _conn(db, user)
     return GoogleStatus(
         configured=s.google_enabled, connected=conn is not None, email=conn.google_email if conn else None,
-        features=GoogleFeatures(drive=g.has_feature(conn, "drive"), calendar=g.has_feature(conn, "calendar")),
+        features=GoogleFeatures(drive=g.has_feature(conn, "drive"), calendar=g.has_feature(conn, "calendar"), tasks=g.has_feature(conn, "tasks")),
     )
 
 

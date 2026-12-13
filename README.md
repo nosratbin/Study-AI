@@ -75,13 +75,13 @@ To create an admin, insert a user with `role = 'admin'`, or run `python -m app.s
 
 ## Enabling Google Workspace
 
-1. In Google Cloud (the Firebase project), enable the **Google Drive API** and the **Google Calendar API** (https://console.cloud.google.com/apis/library).
-2. Google Auth Platform → **Data Access**: add the scopes `.../auth/drive.file` and `.../auth/calendar.app.created`. Under **Audience**, while the app is in Testing mode, add each student's Google account as a test user.
+1. In Google Cloud (the Firebase project), enable the **Google Drive API**, the **Google Calendar API** and the **Google Tasks API** (https://console.cloud.google.com/apis/library).
+2. Google Auth Platform → **Data Access**: add the scopes `.../auth/drive.file`, `.../auth/calendar.app.created` and `.../auth/tasks`. Under **Audience**, while the app is in Testing mode, add each student's Google account as a test user.
 3. Credentials → **OAuth client ID → Web application**. Add the redirect URI `http://localhost:3000/api/google/callback` (in production, `https://<your-domain>/api/google/callback`).
 4. Fill `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_TOKEN_KEY` (Fernet key; the command is in `.env.example`) and `WEB_APP_URL` in `backend/.env`, then restart the API.
-5. `/api/health` reports `"google_workspace": true`. Then at `/google`, connect Drive and Calendar.
+5. `/api/health` reports `"google_workspace": true`. Then at `/google`, connect Drive, Calendar and Tasks.
 
-Students choose which features to allow. IccheGhuri can only see files it creates (a "IccheGhuri" folder of Google Docs) and can only manage a separate "IccheGhuri" calendar it creates (it can't see the student's other calendars). Tokens are Fernet-encrypted in `google_connections`. Disconnecting revokes access at Google.
+Students choose which features to allow. IccheGhuri can only see files it creates (a "IccheGhuri" folder of Google Docs) and can only manage a separate "IccheGhuri" calendar it creates (it can't see the student's other calendars). The Tasks scope covers all of a student's task lists, but IccheGhuri only writes to its own "IccheGhuri" list. Tokens are Fernet-encrypted in `google_connections`. Disconnecting revokes access at Google.
 
 Open the app on the same host as the redirect URI (`localhost`, not `127.0.0.1`). Otherwise the state cookie is not sent back and the connection fails with "request expired".
 
@@ -90,7 +90,8 @@ Open the app on the same host as the redirect URI (`localhost`, not `127.0.0.1`)
 - **Project Lab** (`/projects`): demo challenges (`python -m app.seed` adds 6, flagged Demo). Students build in Colab or GitHub, submit a link plus a write-up, and a teacher reviews at `/projects/review`. "AI suggestions" uses Gemini for tips only and never grades.
 - **Skill Passport** (`/passport`): completed courses issue a certificate code automatically, which anyone can check at `/certificates/<code>`. Self-reported achievements stay "self-reported" until an admin verifies them at `/admin/achievements`. Sharing is off by default; the link (`/p/<token>`) can be turned off or replaced. Public pages are `noindex`. For students under 18, the public page shows first name plus surname initial and hides the school.
 - **MindCare** (`/mindcare`): mood check-ins, an encrypted journal, box breathing, the 999 emergency number, and a support directory that shows only admin-verified counsellors and helplines (`/admin/support`). Nothing is seeded. Students can ask the support team to contact them; every time the inbox is opened it is audited. Teachers can't see any of it, and academic or dashboard code never reads it.
-- **Study Planner** (`/planner`): weekly tasks, lesson suggestions, streak, a 25/5 focus timer and "Add to Google Calendar".
+- **Study Planner** (`/planner`): week and month views, tasks with a time and due date, lesson suggestions, a 25/5 focus timer that logs sessions, "Add to Google Calendar" and Google Tasks sync.
+- **Tracking board** (`/tracking`) and **Scoreboard** (`/scoreboard`): 30-day activity, streaks, this week against last, focus sessions; a weekly productivity ranking of all students (first name + last initial) and achievements.
 
 `DATA_ENCRYPTION_KEY` (a Fernet key; the command is in `.env.example`) encrypts journal notes and support requests. The API refuses to start in production without it. Back it up: if the key is lost or changed, stored notes can't be read.
 

@@ -28,7 +28,7 @@ from app.models.billing import (
 from app.models.career import Career, CareerGoal
 from app.models.commerce import Academy, Entitlement, Product
 from app.models.enums import EducationLevel, Language, Role
-from app.models.growth import ProjectChallenge, StudyTask, SupportRequest, SupportResource
+from app.models.growth import ProjectChallenge, StudyTask, SupportRequest, SupportResource, WorkSession
 from app.models.institution import (
     Institution,
     InstitutionAssignment,
@@ -45,6 +45,6 @@ __all__ = [
     "AIConversation", "AIMessage", "Academy", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
     "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Entitlement", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
     "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Product", "Project",
-    "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask",
+    "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask", "WorkSession",
     "Subscription", "SubscriptionPlan", "SupportRequest", "SupportResource", "TeacherProfile", "User",
 ]

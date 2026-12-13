@@ -213,6 +213,7 @@ class GoogleConnection(IdMixin, TimestampMixin, Base):
     google_email: Mapped[str | None] = mapped_column(String(320))
     drive_folder_id: Mapped[str | None] = mapped_column(String(128))  # the "IccheGhuri" folder this app created
     calendar_id: Mapped[str | None] = mapped_column(String(255))  # the "IccheGhuri" calendar this app created
+    tasklist_id: Mapped[str | None] = mapped_column(String(255))  # the "IccheGhuri" Google Tasks list this app created
     scopes: Mapped[list[str]] = mapped_column(JSON, default=list)
     refresh_token_enc: Mapped[str | None] = mapped_column(Text)  # Fernet-encrypted
     access_token_enc: Mapped[str | None] = mapped_column(Text)

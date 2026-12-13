@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
-import { CalendarPlus, ChevronLeft, ChevronRight, Flame, Lightbulb, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
-import { Alert, Button, Card, Field, Input, LoadError, PageHeader, Progress, Spinner } from "@/components/ui";
+import { CalendarPlus, ChevronLeft, ChevronRight, CloudCheck, Flame, Lightbulb, ListChecks, Pause, Play, Plus, RotateCcw, Timer, Trash2 } from "lucide-react";
+import { Alert, Button, ButtonLink, Card, Field, Input, LoadError, PageHeader, Progress, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { GoogleEvent, PlannerSummary, StudyTask, TaskSuggestion } from "@/lib/types";
+import type { GoogleEvent, GoogleStatus, PlannerSummary, StudyTask, TaskSuggestion } from "@/lib/types";
 
 const DAY_MS = 86_400_000;
 
@@ -33,8 +33,13 @@ function dayLabel(iso: string): { weekday: string; date: string } {
 export default function PlannerPage() {
   const [today] = useState(dhakaToday);
   const [weekStart, setWeekStart] = useState(() => mondayOf(today));
+  const [view, setView] = useState<"week" | "month">("week");
+  const [month, setMonth] = useState(() => today.slice(0, 7)); // YYYY-MM
   const weekEnd = addDays(weekStart, 6);
-  const tasks = useApi<StudyTask[]>(`/planner/tasks?from=${weekStart}&to=${weekEnd}`);
+  const grid = monthGrid(month);
+  const tasks = useApi<StudyTask[]>(
+    view === "week" ? `/planner/tasks?from=${weekStart}&to=${weekEnd}` : `/planner/tasks?from=${grid[0]}&to=${grid[grid.length - 1]}`,
+  );
   const summary = useApi<PlannerSummary>("/planner/summary");
   const suggestions = useApi<TaskSuggestion[]>("/planner/suggestions");
   const [adding, setAdding] = useState<{ due_on: string; title?: string; lesson_id?: string; minutes?: number } | null>(null);
@@ -76,7 +81,19 @@ export default function PlannerPage() {
 
       {adding && <TaskForm key={JSON.stringify(adding)} initial={adding} onCancel={() => setAdding(null)} onSaved={() => { setAdding(null); refresh(); }} />}
 
+      <div role="group" aria-label="Planner view" className="inline-flex gap-1 rounded-xl bg-surface p-1">
+        {(["week", "month"] as const).map((v) => (
+          <button key={v} aria-pressed={view === v} onClick={() => setView(v)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium", view === v ? "bg-card text-brand-700 shadow-sm" : "text-muted")}>
+            {v === "week" ? "Week" : "Month"}
+          </button>
+        ))}
+      </div>
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        {view === "month" ? (
+          <MonthView month={month} setMonth={setMonth} today={today} tasks={tasks.data} error={tasks.error?.message} retry={tasks.reload}
+            onPick={(d) => { setWeekStart(mondayOf(d)); setView("week"); }} />
+        ) : (
         <section aria-label="Week" className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <Button size="sm" variant="ghost" onClick={() => setWeekStart(addDays(weekStart, -7))} aria-label="Previous week"><ChevronLeft className="size-4" aria-hidden /></Button>
@@ -117,9 +134,11 @@ export default function PlannerPage() {
             </ol>
           )}
         </section>
+        )}
 
         <aside className="space-y-6">
           <FocusTimer />
+          <GoogleTasksCard onSynced={refresh} />
           <Card className="space-y-3 p-5">
             <p className="flex items-center gap-2 font-semibold"><Lightbulb className="size-4 text-brand-500" aria-hidden /> Up next</p>
             {suggestions.error ? (
@@ -151,7 +170,7 @@ export default function PlannerPage() {
 }
 
 function TaskForm({ initial, onCancel, onSaved }: { initial: { due_on: string; title?: string; lesson_id?: string; minutes?: number }; onCancel: () => void; onSaved: () => void }) {
-  const [form, setForm] = useState({ title: initial.title ?? "", due_on: initial.due_on, planned_minutes: String(initial.minutes ?? 30) });
+  const [form, setForm] = useState({ title: initial.title ?? "", due_on: initial.due_on, planned_minutes: String(initial.minutes ?? 30), start_time: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -161,7 +180,7 @@ function TaskForm({ initial, onCancel, onSaved }: { initial: { due_on: string; t
     setBusy(true);
     setError(null);
     try {
-      await api("/planner/tasks", { method: "POST", body: { title: form.title, due_on: form.due_on, planned_minutes: Number(form.planned_minutes), lesson_id: initial.lesson_id ?? null } });
+      await api("/planner/tasks", { method: "POST", body: { title: form.title, due_on: form.due_on, planned_minutes: Number(form.planned_minutes), lesson_id: initial.lesson_id ?? null, start_time: form.start_time || null } });
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -176,7 +195,7 @@ function TaskForm({ initial, onCancel, onSaved }: { initial: { due_on: string; t
     <Card className="p-5">
       <form onSubmit={save} className="space-y-4">
         {error && <Alert>{error}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-[1fr_11rem_8rem]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_11rem_8rem_8rem]">
           <Field label="Task" htmlFor="t-title" error={errors.title}>
             <Input id="t-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required minLength={2} maxLength={200} placeholder="e.g. Revise chapter 3" invalid={!!errors.title} autoFocus />
           </Field>
@@ -185,6 +204,9 @@ function TaskForm({ initial, onCancel, onSaved }: { initial: { due_on: string; t
           </Field>
           <Field label="Minutes" htmlFor="t-min" error={errors.planned_minutes}>
             <Input id="t-min" type="number" min={5} max={480} step={5} value={form.planned_minutes} onChange={(e) => setForm({ ...form, planned_minutes: e.target.value })} required invalid={!!errors.planned_minutes} />
+          </Field>
+          <Field label="Time" htmlFor="t-time" optional error={errors.start_time}>
+            <Input id="t-time" type="time" value={form.start_time} onChange={(e) => setForm({ ...form, start_time: e.target.value })} invalid={!!errors.start_time} />
           </Field>
         </div>
         <div className="flex gap-2">
@@ -227,7 +249,9 @@ function TaskRow({ t, past, onChange }: { t: StudyTask; past: boolean; onChange:
         <div className="min-w-0 flex-1">
           <p className={clsx("text-sm font-medium", done && "text-muted line-through")}>{t.title}</p>
           <p className="text-xs text-muted">
+            {t.start_time && `${t.start_time.slice(0, 5)} · `}
             {t.planned_minutes} min
+            {t.google_synced && <CloudCheck className="ml-1.5 inline size-3.5 align-[-2px]" aria-label="In Google Tasks" />}
             {t.lesson_id && (
               <>
                 {" · "}
@@ -321,7 +345,10 @@ function FocusTimer() {
       }
       // Phase finished: switch focus <-> break and pause so the student starts the next one deliberately.
       const next = mode === "focus" ? "break" : "focus";
-      if (mode === "focus") setSessions((n) => n + 1);
+      if (mode === "focus") {
+        setSessions((n) => n + 1);
+        api("/planner/sessions", { method: "POST", body: { minutes: MODES.focus.secs / 60 } }).catch(() => {}); // the tracking board counts it
+      }
       setEndsAt(null);
       setMode(next);
       setLeft(MODES[next].secs);
@@ -359,7 +386,107 @@ function FocusTimer() {
         </Button>
         <Button variant="secondary" onClick={() => pick(mode)} aria-label="Reset timer"><RotateCcw className="size-4" aria-hidden /></Button>
       </div>
-      <p className="text-xs text-muted">{sessions ? `${sessions} focus session${sessions === 1 ? "" : "s"} done today. ` : ""}Take the break: short rests help you remember more.</p>
+      <p className="text-xs text-muted">{sessions ? `${sessions} focus session${sessions === 1 ? "" : "s"} done today. ` : ""}Finished focus sessions count on your <Link href="/tracking" className="text-brand-600 hover:underline">tracking board</Link>.</p>
+    </Card>
+  );
+}
+
+/** Monday-first weeks covering the whole month, as YYYY-MM-DD days (5 or 6 rows). */
+function monthGrid(month: string): string[] {
+  const first = `${month}-01`;
+  const start = mondayOf(first);
+  const next = new Date(`${first}T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const last = addDays(next.toISOString().slice(0, 10), -1);
+  const days: string[] = [];
+  for (let d = start; d <= last || days.length % 7; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+function shiftMonth(month: string, n: number): string {
+  const d = new Date(`${month}-01T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 7);
+}
+
+function MonthView({ month, setMonth, today, tasks, error, retry, onPick }: {
+  month: string; setMonth: (m: string) => void; today: string; tasks: StudyTask[] | null; error?: string; retry: () => void; onPick: (day: string) => void;
+}) {
+  const days = monthGrid(month);
+  const title = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+  return (
+    <section aria-label="Month" className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" variant="ghost" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month"><ChevronLeft className="size-4" aria-hidden /></Button>
+        <p className="font-semibold">{title}</p>
+        <Button size="sm" variant="ghost" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Next month"><ChevronRight className="size-4" aria-hidden /></Button>
+      </div>
+      {error ? (
+        <LoadError message={error} onRetry={retry} />
+      ) : !tasks ? (
+        <Spinner />
+      ) : (
+        <div className="grid grid-cols-7 gap-1 text-xs">
+          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((w) => (
+            <p key={w} className="py-1 text-center font-medium text-muted" aria-hidden>{w}</p>
+          ))}
+          {days.map((d) => {
+            const items = tasks.filter((t) => t.due_on === d);
+            const open = items.filter((t) => t.status !== "done").length;
+            const label = `${dayLabel(d).weekday} ${dayLabel(d).date}: ${items.length ? `${items.length} task${items.length === 1 ? "" : "s"}, ${open} open` : "no tasks"}`;
+            return (
+              <button key={d} onClick={() => onPick(d)} aria-label={label}
+                className={clsx("flex min-h-16 flex-col items-start gap-0.5 rounded-lg border p-1.5 text-left hover:border-brand-300 sm:min-h-20",
+                  d === today ? "border-brand-300 bg-brand-50" : "border-line bg-card", !d.startsWith(month) && "opacity-50")}>
+                <span className="font-medium">{Number(d.slice(8))}</span>
+                {items.slice(0, 2).map((t) => (
+                  <span key={t.id} className={clsx("w-full truncate", t.status === "done" ? "text-muted line-through" : "text-ink")} aria-hidden>{t.title}</span>
+                ))}
+                {items.length > 2 && <span className="text-muted" aria-hidden>+{items.length - 2} more</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function GoogleTasksCard({ onSynced }: { onSynced: () => void }) {
+  const status = useApi<GoogleStatus>("/google/status");
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  if (!status.data?.configured) return null;
+  const on = status.data.features.tasks;
+
+  async function sync() {
+    setBusy(true);
+    try {
+      const added = await api<StudyTask[]>("/planner/tasks/sync-google", { method: "POST" });
+      setNote(added.length ? `Copied ${added.length} task${added.length === 1 ? "" : "s"} to Google Tasks.` : "Everything upcoming is already in Google Tasks.");
+      onSynced();
+    } catch (e) {
+      setNote(e instanceof ApiError ? e.message : "Could not reach Google.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card className="space-y-3 p-5">
+      <p className="flex items-center gap-2 font-semibold"><ListChecks className="size-4 text-brand-500" aria-hidden /> Google Tasks</p>
+      {on ? (
+        <>
+          <p className="text-sm text-muted">New and changed tasks are copied to the &quot;IccheGhuri&quot; list in your Google Tasks.</p>
+          <Button size="sm" variant="secondary" onClick={sync} loading={busy}>Copy upcoming tasks now</Button>
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted">See your study tasks in Google Tasks and Gmail, on your phone too.</p>
+          <ButtonLink href="/google" size="sm" variant="secondary">Connect Google Tasks</ButtonLink>
+        </>
+      )}
+      {note && <p className="text-xs text-muted" role="status">{note}</p>}
     </Card>
   );
 }

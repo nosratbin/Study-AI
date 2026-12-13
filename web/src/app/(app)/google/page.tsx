@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CalendarDays, CheckCircle2, ExternalLink, FolderOpen, Link2Off, ShieldCheck } from "lucide-react";
+import { CalendarDays, CheckCircle2, ExternalLink, FolderOpen, Link2Off, ListChecks, ShieldCheck } from "lucide-react";
 import { Alert, Button, Card, Field, Input, LoadError, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import { clearGoogleNext, peekGoogleNext, startGoogleConnect } from "@/components/google/google-actions";
 import { api, ApiError } from "@/lib/api";
@@ -33,7 +33,15 @@ const FEATURES: { key: GoogleFeature; title: string; icon: typeof FolderOpen; ac
     icon: CalendarDays,
     access: "Add reminders for classes, exams and deadlines to a separate \"IccheGhuri\" calendar we create. We can't see or change your other calendars or events.",
   },
+  {
+    key: "tasks",
+    title: "Google Tasks",
+    icon: ListChecks,
+    access: "Copy your Study Planner tasks, with their due dates, to a separate \"IccheGhuri\" task list we create. We only change tasks IccheGhuri added there.",
+  },
 ];
+
+const FEATURE_NAMES: Record<string, string> = { drive: "Google Drive", calendar: "Google Calendar", tasks: "Google Tasks" };
 
 export default function GooglePage() {
   const params = useSearchParams();
@@ -94,7 +102,7 @@ export default function GooglePage() {
       )}
       {missing && (
         <Alert>
-          Connected, but you didn&apos;t allow {missing.split(",").map((m) => (m === "drive" ? "Google Drive" : "Google Calendar")).join(" and ")}.
+          Connected, but you didn&apos;t allow {missing.split(",").map((m) => FEATURE_NAMES[m] ?? m).join(" and ")}.
           Connect it again and tick the permission box to use it.
         </Alert>
       )}
@@ -118,13 +126,13 @@ export default function GooglePage() {
                 <Link2Off className="size-4" aria-hidden /> Disconnect
               </Button>
             ) : (
-              <Button loading={busy === "drive,calendar"} onClick={() => connect(["drive", "calendar"])}>
+              <Button loading={busy === "drive,calendar,tasks"} onClick={() => connect(["drive", "calendar", "tasks"])}>
                 Connect Google
               </Button>
             )}
           </Card>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {FEATURES.map(({ key, title, icon: Icon, access }) => (
               <Card key={key} as="section" className="flex flex-col gap-3">
                 <h2 className="flex items-center gap-2 font-semibold">

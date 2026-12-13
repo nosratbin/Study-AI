@@ -32,11 +32,14 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 DRIVE_FILES = "https://www.googleapis.com/drive/v3/files"
 DRIVE_UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
 CALENDAR_API = "https://www.googleapis.com/calendar/v3"
+TASKS_API = "https://tasks.googleapis.com/tasks/v1"
 
 FEATURE_SCOPES = {
     "drive": "https://www.googleapis.com/auth/drive.file",
     # Only calendars this app creates (a "IccheGhuri" calendar): no access to the student's own calendars or events.
     "calendar": "https://www.googleapis.com/auth/calendar.app.created",
+    # Google Tasks has no narrower scope; the app only ever touches the "IccheGhuri" list it creates.
+    "tasks": "https://www.googleapis.com/auth/tasks",
 }
 BASE_SCOPES = ["openid", "email"]
 FOLDER_NAME = "IccheGhuri"
@@ -323,6 +326,48 @@ class GoogleApi:
                 self.conn.calendar_id = None  # the student deleted the IccheGhuri calendar: make a new one
                 self.db.commit()
         raise ApiError(502, "google_api_error", "Google could not complete the request. Please try again.")  # unreachable
+
+
+    # ----- Tasks -----
+
+    def tasklist_id(self) -> str:
+        if not self.conn.tasklist_id:
+            self.conn.tasklist_id = self.request("POST", f"{TASKS_API}/users/@me/lists", json={"title": CALENDAR_NAME})["id"]
+            self.db.commit()
+        return self.conn.tasklist_id
+
+    def put_task(self, task_id: str | None, body: dict) -> str:
+        """Create or update a task in the IccheGhuri list and return its id. Recreates what the student deleted in Google."""
+        for attempt in range(2):
+            tasks = f"{TASKS_API}/lists/{quote(self.tasklist_id(), safe='')}/tasks"
+            try:
+                if task_id:
+                    return self.request("PATCH", f"{tasks}/{quote(task_id, safe='')}", json=body)["id"]
+                return self.request("POST", tasks, json=body)["id"]
+            except ApiError as e:
+                if e.code != "google_not_found" or attempt:
+                    raise
+                if task_id:
+                    task_id = None  # the task was deleted in Google: add it again
+                else:
+                    self.conn.tasklist_id = None  # the whole list was deleted: make a new one
+                    self.db.commit()
+        raise ApiError(502, "google_api_error", "Google could not complete the request. Please try again.")  # unreachable
+
+    def delete_task(self, task_id: str) -> None:
+        if self.conn.tasklist_id:
+            try:
+                self.request("DELETE", f"{TASKS_API}/lists/{quote(self.conn.tasklist_id, safe='')}/tasks/{quote(task_id, safe='')}")
+            except ApiError as e:
+                if e.code != "google_not_found":
+                    raise
+
+
+def task_body(*, title: str, due_on, done: bool, notes: str | None, start: str | None, page_url: str) -> dict:
+    """Google Tasks keeps only the date of `due`, so a start time goes into the notes."""
+    lines = [f"At {start} (Dhaka time)" if start else None, notes or None, f"Open in IccheGhuri: {page_url}"]
+    return {"title": title[:1024], "notes": "\n\n".join(x for x in lines if x)[:8000], "due": f"{due_on.isoformat()}T00:00:00.000Z",
+            "status": "completed" if done else "needsAction"}
 
 
 def event_id(*parts: object) -> str:

@@ -111,7 +111,7 @@ def connected(client, db_session, scopes=(DRIVE,), expires_in=3600) -> User:
 def test_not_configured_reports_and_refuses(client):
     register(client)
     st = client.get("/api/google/status").json()
-    assert st == {"configured": False, "connected": False, "email": None, "features": {"drive": False, "calendar": False}}
+    assert st == {"configured": False, "connected": False, "email": None, "features": {"drive": False, "calendar": False, "tasks": False}}
     r = client.post("/api/google/connect", json={"features": ["drive"]})
     assert r.status_code == 503 and r.json()["error"]["code"] == "google_not_configured"
     assert client.get("/api/health").json()["integrations"]["google_workspace"] is False
@@ -147,7 +147,7 @@ def test_full_oauth_callback_stores_encrypted_tokens(client, db_session, google)
     assert "rt-1" not in conn.refresh_token_enc and "at-1" not in conn.access_token_enc
     assert g.decrypt(conn.refresh_token_enc) == "rt-1"
     st = client.get("/api/google/status").json()
-    assert st["connected"] and st["features"] == {"drive": True, "calendar": True}
+    assert st["connected"] and st["features"] == {"drive": True, "calendar": True, "tasks": False}
     assert "rt-1" not in json.dumps(st) and "at-1" not in json.dumps(st)
 
 
@@ -158,7 +158,7 @@ def test_callback_reports_unchecked_permissions(client, db_session, google):
     google.scope = f"openid email {DRIVE}"  # user unticked Calendar on the consent screen
     r = client.get("/api/google/callback", params={"code": "c", "state": state}, follow_redirects=False)
     assert "missing=calendar" in r.headers["location"]
-    assert client.get("/api/google/status").json()["features"] == {"drive": True, "calendar": False}
+    assert client.get("/api/google/status").json()["features"] == {"drive": True, "calendar": False, "tasks": False}
 
 
 @pytest.mark.parametrize("params,error", [

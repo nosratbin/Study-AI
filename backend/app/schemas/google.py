@@ -6,12 +6,13 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator
 
-Feature = Literal["drive", "calendar"]
+Feature = Literal["drive", "calendar", "tasks"]
 
 
 class GoogleFeatures(BaseModel):
     drive: bool
     calendar: bool
+    tasks: bool = False
 
 
 class GoogleStatus(BaseModel):
@@ -22,7 +23,7 @@ class GoogleStatus(BaseModel):
 
 
 class ConnectIn(BaseModel):
-    features: list[Feature] = Field(min_length=1, max_length=2)
+    features: list[Feature] = Field(min_length=1, max_length=3)
 
 
 class ConnectOut(BaseModel):
