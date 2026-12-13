@@ -196,7 +196,7 @@ def test_complete(tran_id: str, body: TestCompleteIn, user: StudentUser, db: DbS
 @router.get("/billing/invoices/{invoice_id}", response_model=InvoiceOut)
 def get_invoice(invoice_id: uuid.UUID, user: CurrentUser, db: DbSession):
     inv = db.get(Invoice, invoice_id)
-    if not inv or (inv.user_id != user.id and user.role != Role.admin):
+    if not inv or (inv.user_id != user.id and (user.role != Role.admin or user.is_guest)):
         raise ApiError(404, "invoice_not_found", "Invoice not found.")
     p = db.get(Payment, inv.payment_id)
     return InvoiceOut(

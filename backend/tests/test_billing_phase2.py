@@ -60,6 +60,29 @@ def test_percent_coupon_discounts_and_is_redeemed_on_payment(client, db_session,
     assert r.status_code == 400 and r.json()["error"]["code"] == "coupon_invalid"
 
 
+def test_open_checkouts_cannot_redeem_a_coupon_past_its_limits(client, db_session, plans):
+    admin = staff(db_session)
+    coupon(client, admin, code="ONCE", max_redemptions=1)
+    coupon(client, admin, code="MINE")  # per_user_limit 1
+    student(client)
+    first = checkout(client, "plus", code="MINE")
+    assert first.status_code == 201, first.text
+    second = checkout(client, "pro", code="MINE")  # a second tab, before paying the first
+    assert second.status_code == 400 and second.json()["error"]["code"] == "coupon_invalid"
+    a = checkout(client, "plus", code="ONCE")
+    assert a.status_code == 201, a.text
+    logout(client)
+
+    student(client, email="rafi@example.com")
+    b = checkout(client, "plus", code="ONCE")  # the only place is held by the first student's open checkout
+    assert b.status_code == 400 and b.json()["error"]["code"] == "coupon_invalid"
+    # Once the held checkout is abandoned past the window, the place frees up.
+    p = db_session.query(Payment).filter_by(tran_id=a.json()["tran_id"]).one()
+    p.created_at = datetime(2020, 1, 1, tzinfo=UTC)
+    db_session.commit()
+    assert checkout(client, "plus", code="ONCE").status_code == 201
+
+
 def test_coupon_rules(client, db_session, plans):
     admin = staff(db_session)
     now = datetime.now(UTC)
@@ -100,7 +123,9 @@ def test_abandoned_checkout_does_not_use_coupon(client, db_session, plans):
     coupon(client, admin, code="ONCE", max_redemptions=1)
     student(client)
     pay(client, checkout(client, code="ONCE").json()["tran_id"], "failed")
-    checkout(client, code="ONCE")  # started, never finished
+    started = checkout(client, code="ONCE").json()["tran_id"]  # started, never finished
+    db_session.query(Payment).filter_by(tran_id=started).one().created_at = datetime.now(UTC) - timedelta(hours=1)
+    db_session.commit()
     logout(client)
     student(client, email="rafi@example.com", name="Rafi Islam")
     assert checkout(client, code="ONCE").status_code == 201

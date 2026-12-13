@@ -39,6 +39,8 @@ def get_current_user(request: Request, db: DbSession) -> User:
     request.state.user_id = str(user.id)
     if user.is_guest and request.method not in SAFE_METHODS and _guest_blocked(user, request.url.path):
         raise ApiError(403, "guest_read_only", "Guest accounts can look around but can't make changes. Create a free account to try this.")
+    if user.is_guest and _guest_hidden(request.url.path):
+        raise ApiError(403, "guest_hidden", "Guest admins can't see this page, because it holds real users' data.")
     return user
 
 
@@ -54,6 +56,19 @@ def _guest_blocked(user: User, path: str) -> bool:
     if path.startswith(_GUEST_OPEN_PATHS):
         return False
     return user.role != Role.student
+
+
+# The guest admin is shared by anyone who clicks it, so admin reads are denied unless the route shows only guest data,
+# public data or aggregates. A new admin route stays hidden from guests until it is added here.
+_GUEST_ADMIN_READS = (
+    "/api/admin/dashboard", "/api/admin/users", "/api/admin/audit", "/api/admin/opportunities", "/api/admin/skill-records",
+    "/api/admin/support-resources", "/api/admin/support-requests", "/api/admin/plans", "/api/admin/products",
+    "/api/admin/revenue/", "/api/admin/expenses", "/api/admin/insights",
+)
+
+
+def _guest_hidden(path: str) -> bool:
+    return path.startswith("/api/admin/") and not path.startswith(_GUEST_ADMIN_READS)
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]

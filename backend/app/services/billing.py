@@ -140,6 +140,9 @@ class Quote:
     coupon: Coupon | None
 
 
+OPEN_CHECKOUT_WINDOW = timedelta(minutes=30)  # how long an unpaid checkout holds its item or coupon
+
+
 def normalise_code(code: str) -> str:
     return code.strip().upper()
 
@@ -170,13 +173,18 @@ def apply_coupon(db: Session, user: User, list_amount: int, item_slug: str, item
         raise _coupon_error(f"That coupon doesn't apply to {item_name}.")
     if c.cycles and (cycle is None or cycle.value not in c.cycles):
         raise _coupon_error(f"That coupon only works on {' or '.join(c.cycles)} billing.")
-    used = db.scalar(select(func.count()).select_from(CouponRedemption).where(CouponRedemption.coupon_id == c.id)) or 0
+    # Redemptions are written on payment, so recent unpaid checkouts carrying the coupon hold a place too:
+    # otherwise two open checkouts could both be paid past the limit.
+    since = now - OPEN_CHECKOUT_WINDOW
+    held = [uid for uid, at in db.execute(select(Payment.user_id, Payment.created_at).where(
+        Payment.coupon_id == c.id, Payment.status == PaymentStatus.initiated)) if aware(at) > since]
+    used = (db.scalar(select(func.count()).select_from(CouponRedemption).where(CouponRedemption.coupon_id == c.id)) or 0) + len(held)
     if c.max_redemptions is not None and used >= c.max_redemptions:
         raise _coupon_error("That coupon has been fully used.")
-    mine = db.scalar(select(func.count()).select_from(CouponRedemption).where(
-        CouponRedemption.coupon_id == c.id, CouponRedemption.user_id == user.id)) or 0
+    mine = (db.scalar(select(func.count()).select_from(CouponRedemption).where(
+        CouponRedemption.coupon_id == c.id, CouponRedemption.user_id == user.id)) or 0) + held.count(user.id)
     if mine >= c.per_user_limit:
-        raise _coupon_error("You've already used that coupon.")
+        raise _coupon_error("You've already used that coupon, or it's on a checkout you haven't finished yet.")
     discount = list_amount * c.value // 100 if c.kind == CouponKind.percent else c.value
     discount = min(discount, list_amount)
     if list_amount - discount < SSLCOMMERZ_MIN_AMOUNT:

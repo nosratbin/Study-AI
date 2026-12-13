@@ -40,8 +40,9 @@ def create_app() -> FastAPI:
         title=s.app_name,
         version="0.1.0",
         description="IccheGhuri — national AI education & student development platform (MVP).",
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        # The schema maps every admin route, so production doesn't publish it.
+        docs_url=None if s.environment == "production" else "/api/docs",
+        openapi_url=None if s.environment == "production" else "/api/openapi.json",
         redoc_url=None,
     )
     app.add_middleware(

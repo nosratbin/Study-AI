@@ -287,6 +287,20 @@ def test_verified_certificate_flow(client, db_session, world):
     assert not client.get(f"/api/courses/{other.id}/verification").json()["access"]["has_access"]
 
 
+def test_refund_during_an_exam_gives_no_verified_badge(client, db_session, world):
+    course = db_session.query(Course).filter_by(slug="python-oop-college").one()
+    exam = publish(db_session, exam_for(db_session, course_slug="python-oop-college"))
+    student(client)
+    pay = purchase(client, "verified-certificate", str(course.id))
+    complete(db_session, me(db_session), "python-oop-college")
+    start = client.post(f"/api/assessments/{exam.id}/start").json()
+    r = client.post(f"/api/admin/payments/{pay['id']}/refund", json={"reason": "Changed mind"}, headers=staff(db_session))
+    assert r.status_code == 200, r.text
+    answers = {str(q.id): q.correct_option for q in exam.questions}
+    assert client.post(f"/api/assessments/attempts/{start['attempt_id']}/submit", json={"answers": answers}).status_code == 200
+    assert not client.get(f"/api/courses/{course.id}/verification").json()["verified"]
+
+
 # ---------- advanced tier ----------
 
 

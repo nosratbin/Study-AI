@@ -1,5 +1,6 @@
 """Guest mode: one-click student/teacher/admin visits for the competition."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 
 from app.models import Role, User
@@ -97,3 +98,39 @@ def test_guest_access_can_be_turned_off(client, monkeypatch):
 
     monkeypatch.setattr(get_settings(), "guest_access_enabled", False)
     assert client.post("/api/auth/guest", json={"role": "student"}).status_code == 404
+
+
+def test_guest_admin_never_reads_real_data(client, db_session):
+    """Walk every admin GET route: a shared guest admin must never see a real user's email, a coupon code or an answer key."""
+    from app.main import app
+    from app.seed_academies import seed_academies
+    from app.seed_exams import seed_exams
+    from app.seed_full_courses import seed_catalog, seed_full_courses
+    from app.seed_plans import seed_plans
+
+    from .test_billing import buy
+    from .test_billing_phase2 import coupon
+
+    seed_plans(db_session)
+    seed_full_courses(db_session)
+    seed_catalog(db_session)
+    seed_academies(db_session)
+    seed_exams(db_session)
+    coupon(client, staff(db_session), code="SECRET50", value=50)
+    student(client)
+    invoice = buy(client, "plus")["invoice_id"]
+    logout(client)
+
+    ha, _ = guest(client, "admin")
+    paths = sorted(p for p, ops in app.openapi()["paths"].items() if "get" in ops and p.startswith("/api/admin/") and "{" not in p)
+    assert len(paths) > 15
+    for path in paths:
+        r = client.get(path, headers=ha)
+        assert r.status_code in (200, 403, 422), (path, r.status_code)  # 422: needs query params, returns no data
+        body = r.text.lower()
+        assert "ayesha@example.com" not in body and "secret50" not in body and "correct_option" not in body, path
+    assert client.get("/api/admin/payments", headers=ha).json()["error"]["code"] == "guest_hidden"
+    assert client.get("/api/admin/revenue/overview", headers=ha).status_code == 200  # aggregates stay visible
+    assert client.get(f"/api/billing/invoices/{invoice}", headers=ha).status_code == 404
+    # Nor can it open any institution's portal, which the real admin can.
+    assert client.get(f"/api/institution/portal?institution_id={uuid.uuid4()}", headers=ha).status_code == 403

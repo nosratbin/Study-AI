@@ -1,107 +1,85 @@
-# Deploying IccheGhuri to Railway
+# Deploying IccheGhuri to Vercel
 
-Production runs as two Railway services, both built from this repo:
+Production runs on Vercel as one project with two services, defined in `vercel.json` at the repo root:
 
-| Service | Root directory | Build | Public domain |
+| Service | Root | Runs | Routes |
 |---|---|---|---|
-| backend | `/backend` | `backend/Dockerfile` (Python 3.14, uvicorn) | none (private network only) |
-| web | `/web` | Railpack auto-detects Next.js + pnpm (`pnpm build` / `pnpm start`) | yes |
+| web | `web/` | Next.js | everything except `/api/*` |
+| backend | `backend/` | FastAPI (`app.main:app`), Python from `backend/.python-version` | `/api/*` |
 
-The browser talks only to the web service. Next.js rewrites `/api/*` to `BACKEND_URL`, which points at the backend's private Railway address, so cookies stay first-party and the backend never gets a public URL.
+Both services share one domain (https://iccheghuri.tech), so auth cookies stay first-party. Every push to `main` of `nosratbin/Study-AI` redeploys both.
 
-Railway suits this app better than Vercel. The backend is an always-on process, so:
-- the Supabase **session pooler** URL we already use works as-is;
-- the in-memory login and AI rate limits behave correctly with one instance.
+`backend/Dockerfile` and `app/serve.py` are kept for a Railway or Docker host. Vercel doesn't use them.
 
-No code changes were needed beyond the Dockerfile.
+## 1. Database: deploys never migrate or seed
 
-## 1. Push to GitHub
+Vercel builds never touch the database. After a change that adds a migration or seed content, run these locally against the live database (`backend/.env.local` points at it):
 
-Railway deploys from `main` of `nosratbin/Study-AI`. Every push to `main` redeploys both services.
+```bash
+cd backend
+.venv/Scripts/alembic upgrade head
+.venv/Scripts/python -m app.seed
+.venv/Scripts/python -m app.services.rag   # only when lesson content changed
+```
 
-## 2. Create the project
-
-1. Go to https://railway.com/new and choose **Deploy from GitHub repo**, then pick `nosratbin/Study-AI`.
-2. You will end up with two services from the same repo, set up as described below.
-
-## 3. Backend service
-
-**Settings**
-- **Root Directory:** `/backend`. Railway picks up the Dockerfile automatically.
-- **Healthcheck Path:** `/api/health`.
-- **Pre-deploy Command:** `alembic upgrade head`. This runs database migrations on every deploy. The database is already at head (0006).
-- **Do not** generate a public domain.
-
-**Variables**
+## 2. Environment variables (Project → Settings → Environment Variables, Production)
 
 | Variable | Value |
 |---|---|
-| `PORT` | `8000` |
-| `ENVIRONMENT` | `production` |
+| `ENVIRONMENT` | `production`. Without it, the startup checks below are skipped and the API docs are public |
 | `COOKIE_SECURE` | `true` |
-| `DATABASE_URL` | Same as `backend/.env.local` (Supabase session pooler, `aws-0-ap-south-1.pooler.supabase.com:5432`) |
+| `DATABASE_URL` | Same as `backend/.env.local` (Supabase pooler) |
 | `JWT_SECRET` | New random value, 32+ characters (`python -c "import secrets; print(secrets.token_urlsafe(48))"`) |
 | `DATA_ENCRYPTION_KEY` | **Same** key as `backend/.env.local`. A different key makes existing MindCare notes and support requests unreadable |
 | `GOOGLE_TOKEN_KEY` | Same as `backend/.env.local` (otherwise users must reconnect Google) |
-| `GEMINI_API_KEY` | From `backend/.env.local` |
+| `GROQ_API_KEY`, `GEMINI_API_KEY`, `ZAI_API_KEY` | From `backend/.env.local` |
+| `RESEND_API_KEY`, `SMTP_FROM` | Email sending. Production returns 503 on sign-up without one |
 | `FIREBASE_PROJECT_ID` | From `backend/.env.local` |
 | `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` | From `backend/.env.local` |
-| `WEB_APP_URL` | `https://<your-site>` |
-| `GOOGLE_OAUTH_REDIRECT_URI` | `https://<your-site>/api/google/callback` |
-| `CORS_ORIGINS` | `["https://<your-site>"]` (JSON list) |
+| `WEB_APP_URL` | `https://iccheghuri.tech` |
+| `GOOGLE_OAUTH_REDIRECT_URI` | `https://iccheghuri.tech/api/google/callback` |
+| `CORS_ORIGINS` | `["https://iccheghuri.tech"]` (JSON list, never `*`) |
+| `GUEST_ACCESS_ENABLED` | `true` only while judges need one-click guest sign-in. The guest admin sees only guest data and aggregate figures |
+| `PAYMENT_PROVIDER` | `test` until SSLCommerz is approved. In test mode anyone can mark their own checkout paid, so test payments are not real revenue |
+| `NEXT_PUBLIC_FIREBASE_*` | Every one of them, from `web/.env.local`. Set them before the build, because Next.js bakes them in |
 
-**Notes on the Dockerfile**
-- It starts `python -m app.serve`, which runs uvicorn on one dual-stack socket that accepts both IPv4 and IPv6. Railway's healthcheck connects over IPv4, and the private network may use IPv6. Plain `uvicorn --host ::` is IPv6-only (asyncio sets `IPV6_V6ONLY`), so the healthcheck would never reach it.
-- It runs with proxy headers on, so the rate limiter sees the visitor's IP. Next.js forwards `X-Forwarded-For` through the rewrite.
-- `.dockerignore` keeps `.env*`, `.venv` and tests out of the image.
+Startup refuses to run in production with a short `JWT_SECRET`, a SQLite database, `COOKIE_SECURE=false` or a missing or invalid `DATA_ENCRYPTION_KEY` (`tests/test_config.py`).
 
-## 4. Web service
+## 3. Known limits on Vercel
 
-**Settings**
-- **Root Directory:** `/web`.
-- **Networking:** use **Generate Domain**. This gives `<name>.up.railway.app`, which is `<your-site>` above. A custom domain can be attached instead.
+- **Rate limits are per instance.** The login, coupon, checkout and AI-quiz limits are counted in memory, and Vercel runs several instances under load, so each limit can be exceeded several times over. Move the counters to Postgres or Redis before a public launch.
+- **Real client IPs** come from `X-Forwarded-For`, which Vercel sets (`ProxyHeadersMiddleware` in `app/main.py`).
 
-**Variables.** Set these **before the first build**, because Next.js bakes them into the build.
+## 4. Custom domain
 
-| Variable | Value |
-|---|---|
-| `BACKEND_URL` | `http://${{backend.RAILWAY_PRIVATE_DOMAIN}}:8000` (use the backend service's actual name in place of `backend`) |
-| `NEXT_PUBLIC_FIREBASE_*` | Every one of them, from `web/.env.local` |
+`iccheghuri.tech` is the primary domain and `www` redirects to it (308). In Cloudflare, both records must be **DNS only** (grey cloud), not proxied.
 
 ## 5. Google Cloud and Firebase
 
 - [OAuth clients](https://console.cloud.google.com/auth/clients): open the web client.
-  - Add `https://<your-site>` under **Authorized JavaScript origins**.
-  - Add `https://<your-site>/api/google/callback` under **Authorized redirect URIs**.
-- [Firebase console](https://console.firebase.google.com/): go to Authentication → Settings → **Authorized domains** and add `<your-site>`. Without this, Google Sign-In fails.
+  - Add `https://iccheghuri.tech` under **Authorized JavaScript origins**.
+  - Add `https://iccheghuri.tech/api/google/callback` under **Authorized redirect URIs**.
+- [Firebase console](https://console.firebase.google.com/): go to Authentication → Settings → **Authorized domains** and add `iccheghuri.tech`. Without this, Google Sign-In fails.
 - [Audience](https://console.cloud.google.com/auth/audience): while the app is in Testing mode, add every judge's Google account as a test user (up to 100). Only test users can connect Drive and Calendar. Publishing may require Google verification, which is too slow for a competition.
 
 ## 6. Verify
 
-- Open `https://<your-site>/api/health`. It should report `postgresql`, and `google_signin`, `gemini` and `google_workspace` should all be `true`.
+- Open `https://iccheghuri.tech/api/health`. It should report `postgresql`, and `google_signin`, `gemini` and `google_workspace` should all be `true`.
 - Then sign in, open a course, ask the AI Tutor a question, and connect Google at `/google`.
 
 ## Cost, timing, demo-day checklist
 
-**Cost:** Railway gives trial credit, then the Hobby plan is about $5/month including usage, which covers two small services. Check current numbers at https://railway.com/pricing.
+**Cost:** the Vercel Hobby plan is free for non-commercial use; a commercial launch needs Pro. Check https://vercel.com/pricing.
 
-**Build time:** the first deploy takes about 2–3 minutes for the backend and 3–5 minutes for the web service. Later deploys are similar.
-
-**Demo-day checklist**
+**Demo-day checklist** (the walkthrough itself is in `DEMO-SCRIPT.md`)
 - **Supabase free tier** pauses inactive projects after about a week. Open the site the day before.
 - **Gemini free tier** has per-minute limits. With many simultaneous users, some see "AI is busy". A paid key avoids this.
 - **Production data:**
-  - Demo accounts (`@demo.iccheghuri.local`) can only log in when `ENVIRONMENT` is not `production`, so they don't work on Railway. Create real staff accounts for the live site; an admin can then promote others on Admin → Users.
+  - Demo accounts (`@demo.iccheghuri.local`) can only log in when `ENVIRONMENT` is not `production`, so they don't work on the live site. Create real staff accounts for the live site; an admin can then promote others on Admin → Users.
   - Verified MindCare support resources don't exist until you create them.
   - The database is shared with local development, so anything seeded locally also appears in production.
 
 ## Sources
 
-- [Railway private networking](https://docs.railway.com/private-networking)
-- [Railway: deploying a monorepo](https://docs.railway.com/guides/deploying-a-monorepo)
-- [Railway: "No start command could be found"](https://docs.railway.com/deployments/troubleshooting/no-start-command-could-be-found)
-- [Railway community: uvicorn not found using Railpack](https://station.railway.com/questions/uvicorn-not-found-using-railpack-d3d88025)
-- [Railway community: Next.js and backend over private networking](https://station.railway.com/questions/nextjs-and-node-server-not-able-to-commu-15437463)
-- [FastAPI health check with IPv6 on Railway](https://answeroverflow.com/m/1224800026291863624)
-- [Railway template: Next.js + FastAPI starter](https://railway.com/deploy/nextjs-fastapi-full-stack-starter.md)
+- [Vercel services (vercel.json)](https://vercel.com/docs/project-configuration)
 - [Supabase: connecting to Postgres (poolers)](https://supabase.com/docs/guides/database/connecting-to-postgres)

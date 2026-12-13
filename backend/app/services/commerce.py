@@ -9,7 +9,7 @@ Exam scores come only from stored answer keys (services/assessment.py).
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -39,7 +39,6 @@ from app.services.passport import new_certificate_code
 CAPSTONE_PASS_SCORE = 60  # teacher's rubric score out of 100
 VERIFIED_PRODUCT = "verified-certificate"
 EVALUATION_PRODUCT = "project-evaluation"
-OPEN_CHECKOUT_WINDOW = timedelta(minutes=30)  # a newer unpaid checkout for the same item blocks a second one
 
 
 # ---------- access ----------
@@ -229,7 +228,7 @@ def after_exam(db: Session, user: User, a: Assessment) -> None:
     if a.academy_id:
         if academy := db.get(Academy, a.academy_id):
             try_issue_academy_certificate(db, user, academy)
-    elif a.course_id:
+    elif a.course_id and has_access(db, user, product_by_slug(db, VERIFIED_PRODUCT), str(a.course_id)):  # refunded mid-attempt: no badge
         cert = completion_certificates(db, user, [a.course_id]).get(a.course_id)
         if cert and not cert.verified_at:
             cert.verified_at = datetime.now(UTC)
@@ -284,7 +283,7 @@ def start_purchase(db: Session, user: User, product: Product, target: str | None
     billing.check_can_buy(user)
     q, t = quote(db, user, product, target, code)
     # Two open checkouts (two tabs) could both be paid for the same item. Abandoned ones stop blocking after the window.
-    since = datetime.now(UTC) - OPEN_CHECKOUT_WINDOW
+    since = datetime.now(UTC) - billing.OPEN_CHECKOUT_WINDOW
     open_ = db.scalars(select(Payment).where(Payment.user_id == user.id, Payment.product_id == product.id, Payment.target == t,
                                              Payment.status == PaymentStatus.initiated)).all()
     if any(billing.aware(p.created_at) > since for p in open_):

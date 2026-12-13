@@ -1,7 +1,7 @@
 # Business & Revenue module: what's left
 
 Status as of 14 December 2026. Phases 1–5 are built. Phases 1–4 came in PR #1 (branch `feature/revenue-module`); Phase 5 is
-described in `REVENUE-PHASE-5.md`.
+commit `70c91af` (architecture notes in `CLAUDE.md`, "Course monetization").
 This file lists what the original spec asks for that isn't built yet, plus follow-ups found along the way.
 
 ## Done (for reference)
@@ -57,7 +57,6 @@ Flip `soon` in `backend/app/seed_plans.py` and re-run it against the live databa
 
 - **Tables `usage_records` and `revenue_records`**: not created. AI usage is counted from `ai_messages`, and revenue from `payments` and `institution_licenses`, so there is one source of truth. Add them only if numbers must be frozen at month end.
 - **`POST /api/payments`**: not a separate endpoint. `POST /api/subscriptions` starts checkout, and payments are confirmed by the gateway callbacks and `POST /api/payments/webhook`.
-- **UNESCO AI Competency Framework (Understand / Apply / Create)**: not mapped to courses yet. Tag each catalogue course with a level and show it on the roadmap and in academies.
 
 ### Business intelligence follow-ups
 
@@ -70,5 +69,8 @@ Flip `soon` in `backend/app/seed_plans.py` and re-run it against the live databa
 ### Operations
 
 - Run `alembic upgrade head` on the live database after each new migration (deploys never migrate).
+- Production hardening still open (from the phase 6 security review): rate limits are counted in memory, so on Vercel each
+  instance has its own counters; guest students get the full 200 AI messages a day; no CSP/HSTS headers; test-gateway
+  payments are counted as revenue while `PAYMENT_PROVIDER=test`.
 - PR #1 still needs the upstream owner's review and merge. Its title and description should say phases 1–4.
 - `gh` isn't installed, so PR text must be edited on GitHub by hand (or install it with `brew install gh && gh auth login`).

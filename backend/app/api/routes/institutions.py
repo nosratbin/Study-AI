@@ -9,6 +9,7 @@ tasks or student email addresses.
 """
 
 import csv
+import html as htmllib
 import io
 import uuid
 from datetime import UTC, datetime
@@ -217,7 +218,7 @@ def leave(request: Request, user: CurrentUser, db: DbSession):
 
 
 def _portal(db, user: User, institution_id: uuid.UUID | None, *, admin_only: bool = False) -> tuple[Institution, str]:
-    if user.role == Role.admin:
+    if user.role == Role.admin and not user.is_guest:  # the shared guest admin never opens a real institution
         inst = db.get(Institution, institution_id) if institution_id else None
         if not inst:
             raise ApiError(404, "institution_not_found", "Pick an institution.")
@@ -319,7 +320,7 @@ def _invite_mail(inst: Institution, inviter: User, email: str, role: MemberRole)
             f"Sign in (or create a free account) with this email address, then open {url} to accept.\n\n"
             "Your institution's teachers will see your course progress and assessment scores. They never see your "
             "MindCare entries, study planner or email address. You can leave at any time.")
-    html = (f"<p>{inviter.full_name} invited you to join <strong>{inst.name}</strong> on IccheGhuri as {who}.</p>"
+    html = (f"<p>{htmllib.escape(inviter.full_name)} invited you to join <strong>{htmllib.escape(inst.name)}</strong> on IccheGhuri as {who}.</p>"
             f'<p>Sign in (or create a free account) with this email address, then <a href="{url}">open your invites</a> to accept.</p>'
             "<p>Your institution's teachers will see your course progress and assessment scores. They never see your "
             "MindCare entries, study planner or email address. You can leave at any time.</p>")
