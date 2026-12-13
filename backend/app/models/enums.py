@@ -115,6 +115,89 @@ class SupportRequestStatus(StrEnum):
     closed = "closed"
 
 
+# ---------- Billing (Business & Revenue module, phase 1) ----------
+
+
+class BillingCycle(StrEnum):
+    monthly = "monthly"
+    yearly = "yearly"
+
+
+class SubscriptionStatus(StrEnum):
+    active = "active"
+    canceled = "canceled"  # ended early: replaced by another plan, or ended by an admin
+    expired = "expired"  # the paid period ran out
+
+
+class PaymentStatus(StrEnum):
+    initiated = "initiated"
+    paid = "paid"
+    failed = "failed"
+    canceled = "canceled"
+    refunded = "refunded"
+
+
+class PaymentProvider(StrEnum):
+    test = "test"  # built-in test gateway: no money moves
+    sslcommerz = "sslcommerz"
+
+
+class CouponKind(StrEnum):
+    percent = "percent"
+    fixed = "fixed"  # BDT off
+
+
+class ExpenseCategory(StrEnum):
+    ai_api = "ai_api"
+    hosting = "hosting"
+    operations = "operations"
+    marketing = "marketing"
+    salaries = "salaries"
+    other = "other"
+
+
+class InstitutionKind(StrEnum):
+    school = "school"
+    college = "college"
+    university = "university"
+    madrasa = "madrasa"
+    coaching = "coaching"
+    other = "other"
+
+
+class InstitutionStatus(StrEnum):
+    pending = "pending"  # registered, not yet checked by an IccheGhuri admin
+    verified = "verified"
+    suspended = "suspended"
+
+
+class MemberRole(StrEnum):
+    student = "student"  # takes a licence seat
+    teacher = "teacher"
+    admin = "admin"  # institution admin: invites members, sees licences and invoices
+
+
+class InviteStatus(StrEnum):
+    pending = "pending"
+    accepted = "accepted"
+    declined = "declined"
+    revoked = "revoked"
+
+
+class PartnerKind(StrEnum):
+    corporate = "corporate"
+    ngo = "ngo"
+    institution = "institution"
+    government = "government"
+    other = "other"
+
+
+class PartnerStatus(StrEnum):
+    prospect = "prospect"
+    active = "active"
+    inactive = "inactive"
+
+
 def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     return SAEnum(
         enum_cls,

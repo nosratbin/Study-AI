@@ -93,6 +93,27 @@ class Settings(BaseSettings):
     # Required in production. Changing it makes existing journal notes unreadable.
     data_encryption_key: str = ""
 
+    # Payments. "test" is the built-in test gateway (no money moves, works offline). "sslcommerz" uses SSLCommerz
+    # (sandbox by default): register a free sandbox store at https://developer.sslcommerz.com/registration/
+    payment_provider: Literal["test", "sslcommerz"] = "test"
+    sslcommerz_store_id: str = ""
+    sslcommerz_store_password: str = ""
+    sslcommerz_sandbox: bool = True
+    # Base URL the payment gateway sends the browser back to: the web origin, whose /api proxy reaches this API.
+    # Defaults to WEB_APP_URL.
+    payment_callback_base_url: str = ""
+
+    @property
+    def payments_enabled(self) -> bool:
+        if self.payment_provider == "sslcommerz":
+            return bool(self.sslcommerz_store_id and self.sslcommerz_store_password)
+        return True
+
+    @property
+    def payments_test_mode(self) -> bool:
+        """True whenever no real money can move: the test gateway, or the SSLCommerz sandbox."""
+        return self.payment_provider == "test" or self.sslcommerz_sandbox
+
     @property
     def google_enabled(self) -> bool:
         return bool(self.google_oauth_client_id and self.google_oauth_client_secret and self.google_token_key)

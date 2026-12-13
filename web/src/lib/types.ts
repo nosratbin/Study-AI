@@ -867,3 +867,571 @@ export function timeAgo(iso: string): string {
   const n = Math.floor(s / div);
   return `${n} ${name}${n === 1 ? "" : "s"} ago`;
 }
+
+// ---------- Business & Revenue (billing, phase 1) ----------
+
+export type BillingCycle = "monthly" | "yearly";
+export type PaymentStatus = "initiated" | "paid" | "failed" | "canceled" | "refunded";
+export type PaymentProvider = "test" | "sslcommerz";
+
+export interface PlanFeature {
+  label: string;
+  /** Not shipped yet: shown as coming, never sold as available. */
+  soon: boolean;
+}
+
+export interface Plan {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  price_monthly: number;
+  price_yearly: number;
+  currency: string;
+  features: PlanFeature[];
+  limits: { ai_messages_per_day?: number | null };
+  contact_sales: boolean;
+  highlight: boolean;
+}
+
+export interface PlanAdmin extends Plan {
+  is_active: boolean;
+  is_public: boolean;
+  order_index: number;
+  active_subscribers: number;
+}
+
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  billing_cycle: BillingCycle;
+  status: "active" | "canceled" | "expired";
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  sponsored: boolean;
+  sponsor: string | null;
+}
+
+export interface Payment {
+  id: string;
+  tran_id: string;
+  plan_name: string;
+  billing_cycle: BillingCycle;
+  amount: number;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  currency: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  method: string | null;
+  failure_reason: string | null;
+  created_at: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  refund_reason: string | null;
+  invoice_id: string | null;
+}
+
+export interface AdminPayment extends Payment {
+  user_name: string;
+  user_email: string;
+}
+
+export interface BillingMe {
+  plan: Plan | null;
+  subscription: Subscription | null;
+  ai_daily_limit: number;
+  payments: Payment[];
+  test_mode: boolean;
+  payments_enabled: boolean;
+  /** A licence from the student's institution that gives them a plan. */
+  institution: { institution_name: string; plan_name: string; ends_on: string } | null;
+}
+
+export interface Checkout {
+  tran_id: string;
+  checkout_url: string;
+  provider: PaymentProvider;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  plan_name: string;
+  billing_cycle: BillingCycle;
+  amount: number;
+  currency: string;
+  period_start: string;
+  period_end: string;
+  billed_name: string;
+  billed_email: string;
+  issued_at: string;
+  note: string | null;
+  tran_id: string;
+  provider: PaymentProvider;
+  method: string | null;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  status: PaymentStatus;
+  refunded_at: string | null;
+}
+
+export interface Quote {
+  plan_slug: string;
+  billing_cycle: BillingCycle;
+  list_amount: number;
+  discount_amount: number;
+  amount: number;
+  coupon_code: string | null;
+  coupon_description: string | null;
+}
+
+export interface RevenueOverview {
+  currency: string;
+  test_mode: boolean;
+  provider: string;
+  total_revenue: number;
+  revenue_30d: number;
+  mrr: number;
+  arr: number;
+  active_subscribers: number;
+  paying_subscribers: number;
+  sponsored_subscribers: number;
+  paid_transactions: number;
+  failed_transactions_30d: number;
+  arpu: number;
+  conversion_rate: number | null;
+  churn_rate_30d: number;
+  new_paying_30d: number;
+  cac_30d: number | null;
+  ltv: number | null;
+  refunds_30d: number;
+  discounts_30d: number;
+  expenses_30d: number;
+  gross_profit_30d: number;
+  ai_cost_per_student_30d: number | null;
+  students: number;
+  student_mrr: number;
+  institution_mrr: number;
+  institutions_active: number;
+  licensed_seats: number;
+  seats_used: number;
+  licenses_unpaid: number;
+  licenses_expiring_30d: number;
+  institution_revenue_30d: number;
+  partners_active: number;
+  plans: { slug: string; name: string; active_subscribers: number; mrr: number }[];
+  daily_revenue: { date: string; amount: number }[];
+}
+
+export type CouponKind = "percent" | "fixed";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  kind: CouponKind;
+  value: number;
+  plan_slugs: string[];
+  cycles: BillingCycle[];
+  max_redemptions: number | null;
+  per_user_limit: number;
+  starts_at: string | null;
+  ends_at: string | null;
+  is_active: boolean;
+  redemptions: number;
+  discount_total: number;
+  created_at: string;
+}
+
+export interface Scholarship {
+  id: string;
+  student_name: string;
+  student_email: string;
+  plan_name: string;
+  months: number;
+  sponsor: string | null;
+  partner_id: string | null;
+  note: string | null;
+  starts_at: string | null;
+  ends_at: string | null;
+  status: "active" | "ended" | "revoked";
+  created_at: string;
+}
+
+export type ExpenseCategory = "ai_api" | "hosting" | "operations" | "marketing" | "salaries" | "other";
+
+export const EXPENSE_CATEGORIES: { value: ExpenseCategory; label: string }[] = [
+  { value: "ai_api", label: "AI API" },
+  { value: "hosting", label: "Hosting" },
+  { value: "operations", label: "Operations" },
+  { value: "marketing", label: "Marketing" },
+  { value: "salaries", label: "Salaries" },
+  { value: "other", label: "Other" },
+];
+
+export interface Expense {
+  id: string;
+  category: ExpenseCategory;
+  description: string;
+  vendor: string | null;
+  amount: number;
+  incurred_on: string;
+  created_at: string;
+}
+
+export interface ReportRow {
+  label: string;
+  start: string;
+  end: string;
+  gross_revenue: number;
+  institution_revenue: number;
+  refunds: number;
+  net_revenue: number;
+  discounts: number;
+  transactions: number;
+  new_paying_students: number;
+  expenses: Record<ExpenseCategory, number>;
+  total_expenses: number;
+  profit: number;
+  margin: number | null;
+}
+
+export interface RevenueReport {
+  period: "monthly" | "quarterly" | "annual";
+  year: number;
+  currency: string;
+  rows: ReportRow[];
+  totals: Omit<ReportRow, "label" | "start" | "end">;
+}
+
+// ---------- institutions (Business & Revenue phase 3) ----------
+
+export type InstitutionKind = "school" | "college" | "university" | "madrasa" | "coaching" | "other";
+export type InstitutionStatus = "pending" | "verified" | "suspended";
+export type MemberRole = "student" | "teacher" | "admin";
+export type LicenseState = "scheduled" | "active" | "expired" | "canceled";
+export type PartnerKind = "corporate" | "ngo" | "institution" | "government" | "other";
+export type PartnerStatus = "prospect" | "active" | "inactive";
+
+export const INSTITUTION_KINDS: { value: InstitutionKind; label: string }[] = [
+  { value: "school", label: "School" },
+  { value: "college", label: "College" },
+  { value: "university", label: "University" },
+  { value: "madrasa", label: "Madrasa" },
+  { value: "coaching", label: "Coaching centre" },
+  { value: "other", label: "Other" },
+];
+
+export const PARTNER_KINDS: { value: PartnerKind; label: string }[] = [
+  { value: "corporate", label: "Corporate" },
+  { value: "ngo", label: "NGO" },
+  { value: "institution", label: "Educational institution" },
+  { value: "government", label: "Government" },
+  { value: "other", label: "Other" },
+];
+
+export interface InstitutionSummary {
+  id: string;
+  name: string;
+  kind: InstitutionKind;
+  district: string | null;
+  status: InstitutionStatus;
+}
+
+export interface License {
+  id: string;
+  institution_id: string;
+  institution_name: string;
+  plan_slug: string;
+  plan_name: string;
+  seats: number;
+  seats_used: number;
+  amount: number;
+  currency: string;
+  starts_on: string;
+  ends_on: string;
+  days_left: number;
+  state: LicenseState;
+  contract_ref: string | null;
+  note: string | null;
+  paid_at: string | null;
+  payment_method: string | null;
+  payment_ref: string | null;
+  invoice_number: string | null;
+  renewed_from_id: string | null;
+  created_at: string;
+}
+
+export interface InstitutionAdmin extends InstitutionSummary {
+  website: string | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  notes: string | null;
+  verified_at: string | null;
+  join_code: string | null;
+  students: number;
+  staff: number;
+  pending_invites: number;
+  license: License | null;
+  created_at: string;
+}
+
+export interface StaffMember {
+  user_id: string;
+  full_name: string;
+  email: string | null;
+  role: MemberRole;
+  joined_at: string;
+}
+
+export interface InstitutionDetail extends InstitutionAdmin {
+  licenses: License[];
+  staff_members: StaffMember[];
+}
+
+export interface InstitutionAssignment {
+  id: string;
+  course_id: string;
+  course_title: string;
+  course_slug: string;
+  lesson_count: number;
+  note: string | null;
+  due_on: string | null;
+  students: number;
+  started: number;
+  completed: number;
+  created_at: string;
+}
+
+export interface InstitutionMe {
+  membership: {
+    institution: InstitutionSummary;
+    role: MemberRole;
+    joined_at: string;
+    plan_name: string | null;
+    license_ends_on: string | null;
+    assignments: { id: string; course_title: string; course_slug: string; note: string | null; due_on: string | null; completed: boolean }[];
+  } | null;
+  invites: { id: string; institution: InstitutionSummary; role: MemberRole; created_at: string }[];
+  can_manage: boolean;
+}
+
+export interface PortalOverview {
+  institution: InstitutionSummary;
+  my_role: MemberRole | "platform_admin";
+  join_code: string | null;
+  license: License | null;
+  licenses: License[];
+  students: number;
+  active_7d: number;
+  lessons_30d: number;
+  avg_assessment: number | null;
+  courses_completed: number;
+  daily_lessons: DayCount[];
+  assignments: InstitutionAssignment[];
+}
+
+export interface PortalStudentRow extends StudentRow {
+  class_or_year: string | null;
+  assignments_done: number;
+}
+
+export interface PendingInvite {
+  id: string;
+  email: string;
+  role: MemberRole;
+  status: "pending" | "accepted" | "declined" | "revoked";
+  created_at: string;
+}
+
+export interface PortalMembers {
+  staff: StaffMember[];
+  invites: PendingInvite[];
+}
+
+export interface BulkInviteResult {
+  invited: string[];
+  skipped: { email: string; reason: string }[];
+  seats_left: number | null;
+}
+
+export interface LicenseInvoice {
+  license: License;
+  institution: InstitutionSummary;
+  billed_to: string | null;
+  billed_email: string | null;
+}
+
+export interface Partner {
+  id: string;
+  name: string;
+  kind: PartnerKind;
+  status: PartnerStatus;
+  contact_name: string | null;
+  contact_email: string | null;
+  website: string | null;
+  agreement_start: string | null;
+  agreement_end: string | null;
+  committed_amount: number;
+  notes: string | null;
+  institution_id: string | null;
+  institution_name: string | null;
+  scholarships: number;
+  scholarships_active: number;
+  created_at: string;
+}
+
+// ---------- business intelligence (Business & Revenue phase 4) ----------
+
+export type Tone = "positive" | "watch" | "risk" | "info";
+
+export interface ForecastMonth {
+  month: string;
+  label: string;
+  student_mrr: number;
+  institution_mrr: number;
+  mrr: number;
+  paying: number;
+  revenue: number;
+  revenue_low: number;
+  revenue_high: number;
+  contracted_licences: number;
+  renewal_upside: number;
+  expenses: number;
+  profit: number;
+}
+
+export interface HistoryMonth {
+  month: string;
+  label: string;
+  revenue: number;
+  expenses: number;
+  profit: number;
+  institution_revenue: number;
+  student_mrr: number;
+  institution_mrr: number;
+  paying: number;
+  partial: boolean;
+}
+
+export interface Forecast {
+  currency: string;
+  history: HistoryMonth[];
+  forecast: ForecastMonth[];
+  confidence: "low" | "medium" | "high";
+  data_months: number;
+  assumptions: { monthly_churn: number; net_new_mrr_per_month: number; new_subscribers_per_month: number; expenses_per_month: number; based_on_months: string[] };
+  totals: { revenue: number; expenses: number; profit: number; renewal_upside: number; mrr_change: number };
+}
+
+export interface MovementMonth {
+  month: string;
+  label: string;
+  new: number;
+  reactivated: number;
+  renewals: number;
+  upgrades: number;
+  downgrades: number;
+  churned: number;
+  new_mrr: number;
+  expansion_mrr: number;
+  contraction_mrr: number;
+  churned_mrr: number;
+  net_new_mrr: number;
+  paying_start: number;
+  paying_end: number;
+  student_mrr: number;
+  institution_mrr: number;
+  churn_rate: number;
+  partial: boolean;
+}
+
+export interface SubscriptionAnalytics {
+  months: MovementMonth[];
+  cohorts: { month: string; label: string; students: number; retention: (number | null)[] }[];
+  mix: { plans: { plan: string; subscribers: number; mrr: number }[]; cycles: { monthly: number; yearly: number }; coupon_share_90d: number | null; avg_discount_90d: number | null };
+}
+
+export interface AiCostPlan {
+  plan: string;
+  students: number;
+  messages: number;
+  tokens: number;
+  share: number | null;
+  messages_per_student: number;
+  cost: number | null;
+  cost_per_student_month: number | null;
+  price_monthly: number;
+  cost_share_of_price: number | null;
+  daily_limit: number | null;
+  students_at_limit: number;
+  limit_days: number;
+}
+
+export interface AiCosts {
+  days: number;
+  cost_source: "expenses" | "estimate" | "none";
+  rate_per_million: number | null;
+  messages: number;
+  tokens: number;
+  active_students: number;
+  students: number;
+  tokens_per_message: number | null;
+  messages_per_active_student: number | null;
+  ai_expenses: number;
+  cost: number | null;
+  cost_per_million_tokens: number | null;
+  cost_per_message: number | null;
+  cost_per_active_student: number | null;
+  cost_per_student: number | null;
+  revenue: number;
+  cost_share_of_revenue: number | null;
+  plans: AiCostPlan[];
+  daily: { day: string; messages: number; tokens: number }[];
+}
+
+export interface RuleInsight {
+  key: string;
+  tone: Tone;
+  title: string;
+  detail: string;
+}
+
+export interface AiInsight {
+  id: string;
+  headline: string;
+  provider: string;
+  created_at: string;
+  insights?: { title: string; detail: string; tone: Exclude<Tone, "info"> }[];
+  actions?: string[];
+}
+
+export interface InsightsOut {
+  rules: RuleInsight[];
+  ai_available: boolean;
+  latest: AiInsight | null;
+  history: AiInsight[];
+}
+
+export interface Performance {
+  period: string;
+  label: string;
+  start: string;
+  end: string;
+  complete: boolean;
+  generated_at: string;
+  pnl: ReportRow;
+  previous: ReportRow;
+  changes: Record<"net_revenue" | "total_expenses" | "profit" | "transactions" | "new_paying_students", number | null>;
+  mrr: { start: number; end: number; change: number | null };
+  subscriptions: { new: number; reactivated: number; renewals: number; upgrades: number; downgrades: number; churned: number; new_mrr: number; expansion_mrr: number; contraction_mrr: number; churned_mrr: number; paying_start: number; paying_end: number };
+  students: { new: number };
+  ai: { messages: number; tokens: number; active_students: number; spend: number; cost_per_message: number | null };
+  institutions: { licences_paid: number; licence_revenue: number; partners_active: number };
+  insight: { headline: string; created_at: string } | null;
+}

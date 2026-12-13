@@ -30,6 +30,10 @@ import {
   Trophy,
   BookOpen,
   Cloud,
+  CreditCard,
+  Wallet,
+  Building2,
+  School,
   type LucideIcon,
 } from "lucide-react";
 import { Logo, Spinner } from "@/components/ui";
@@ -63,6 +67,8 @@ const NAV: NavItem[] = [
   { href: "/teacher/students", label: "Students", icon: GraduationCap, available: true, roles: ["teacher", "admin"] },
   { href: "/teacher/courses", label: "Course authoring", icon: Library, available: true, roles: ["teacher", "admin"] },
   { href: "/admin/users", label: "Users", icon: Users, available: true, roles: ["admin"] },
+  { href: "/admin/billing", label: "Revenue", icon: Wallet, available: true, roles: ["admin"] },
+  { href: "/admin/institutions", label: "Institutions", icon: Building2, available: true, roles: ["admin"] },
   { href: "/admin/announcements", label: "Announcements", icon: Megaphone, available: true, roles: ["admin"] },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, available: true, roles: ["admin"] },
   { href: "/admin/opportunities", label: "Verify opportunities", icon: ShieldCheck, available: true, roles: ["admin"] },
@@ -72,6 +78,8 @@ const NAV: NavItem[] = [
   { href: "/planner", label: "Study Planner", icon: CalendarDays, available: true, roles: ["student"] },
   { href: "/mindcare", label: "MindCare", icon: HeartHandshake, available: true, roles: ["student"] },
   { href: "/passport", label: "Skill Passport", icon: Medal, available: true, roles: ["student"] },
+  { href: "/billing", label: "Plans & billing", icon: CreditCard, available: true, roles: ["student"] },
+  { href: "/institution", label: "Institution", icon: School, available: true, roles: ["student", "teacher"] },
   { href: "/notifications", label: "Notifications", icon: Bell, available: true },
   { href: "/settings", label: "Settings", icon: Settings, available: true },
 ];

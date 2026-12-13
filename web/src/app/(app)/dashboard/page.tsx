@@ -1,15 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { BookOpen, CalendarClock, CheckCircle2, ClipboardCheck, PlayCircle, RefreshCw, Trophy } from "lucide-react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  PlayCircle,
+  RefreshCw,
+  Trophy,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
-import { Alert, Badge, Button, ButtonLink, Card, EmptyState, Spinner } from "@/components/ui";
+import { Alert, Button, ButtonLink, EmptyState, Spinner } from "@/components/ui";
+import { AnimatedBadge } from "@/components/beui/animated-badge";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/beui/card";
+import { Digits } from "@/components/obsidian/digits";
 import { CourseCard } from "@/components/learning/course-card";
 import { AdminDashboard } from "@/components/staff/admin-dashboard";
 import { TeacherDashboard } from "@/components/staff/teacher-dashboard";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { LEVELS, type Dashboard } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -18,9 +34,14 @@ export default function DashboardPage() {
   return <StudentDashboard />;
 }
 
+/** Staggered blur-rise entrance (ObsidianUI): `i` is the section's place in the reading order. */
+const delay = (i: number): CSSProperties => ({ animationDelay: `${i * 70}ms` });
+
 function StudentDashboard() {
   const [data, setData] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Read the clock once per visit so "in 3 days" stays stable across re-renders.
+  const [now] = useState(() => Date.now());
 
   const fetchData = useCallback(
     () =>
@@ -52,116 +73,182 @@ function StudentDashboard() {
 
   const level = LEVELS.find((l) => l.value === data.education_level);
   const bn = data.preferred_language === "bn";
-  const stats = [
-    { label: "Lessons completed", value: data.stats.lessons_completed, icon: CheckCircle2 },
-    { label: "Courses in progress", value: data.stats.courses_in_progress, icon: BookOpen },
-    { label: "Assessments taken", value: data.stats.assessments_taken, icon: ClipboardCheck,
-      sub: data.stats.latest_score_percent !== null ? `Latest: ${data.stats.latest_score_percent}%` : undefined },
-    { label: "Saved opportunities", value: data.stats.saved_opportunities, icon: Trophy },
-  ];
+  const locale = bn ? "bn-BD" : "en-GB";
+  const today = new Date(now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
+  const score = data.stats.latest_score_percent;
 
   return (
-    <div className="space-y-8 animate-fade-up">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {bn ? <span lang="bn">স্বাগতম, {data.greeting_name}!</span> : <>Welcome back, {data.greeting_name}!</>}
+    <div className="space-y-6">
+      <header style={delay(0)} className="animate-enter flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted">{today}</p>
+          <h1 className="mt-1.5 text-[1.75rem] leading-tight font-semibold tracking-[-0.022em] sm:text-[2.0625rem]">
+            {bn ? <span lang="bn">স্বাগতম, {data.greeting_name}!</span> : <>Welcome back, {data.greeting_name}</>}
           </h1>
           <p className="mt-1 text-muted">Here&apos;s where you are on your AI learning journey.</p>
         </div>
         {level && (
-          <Badge tone="brand" className="self-start sm:self-auto">
+          <AnimatedBadge status="info" showIcon={false} className="self-start sm:self-auto">
             {level.label} · {level.tag}
-          </Badge>
+          </AnimatedBadge>
         )}
       </header>
 
       <section aria-label="Your progress" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, sub }) => (
-          <Card key={label} className="p-4 sm:p-5">
-            <Icon className="size-5 text-brand-500" aria-hidden />
-            <p className="mt-3 text-2xl font-bold">{value}</p>
-            <p className="text-sm text-muted">{label}</p>
-            {sub && <p className="mt-0.5 text-xs text-success">{sub}</p>}
-          </Card>
-        ))}
+        <Stat i={1} icon={CheckCircle2} label="Lessons completed" value={data.stats.lessons_completed} />
+        <Stat i={2} icon={BookOpen} label="Courses in progress" value={data.stats.courses_in_progress}
+          note={data.stats.courses_completed ? `${data.stats.courses_completed} completed` : undefined} />
+        <Stat i={3} icon={ClipboardCheck} label="Assessments taken" value={data.stats.assessments_taken}
+          note={score !== null ? `Latest score ${score}%` : undefined} />
+        <Stat i={4} icon={Trophy} label="Saved opportunities" value={data.stats.saved_opportunities} />
       </section>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-6">
-          <Card as="section" className="p-5 sm:p-6">
-            <h2 className="font-semibold">Continue learning</h2>
+        <Card style={delay(5)} className="animate-enter shadow-card">
+          <CardHeader>
+            <CardTitle as="h2">Continue learning</CardTitle>
+            <CardDescription>Pick up right where you left off.</CardDescription>
+            <CardAction>
+              <SectionLink href="/learn">All courses</SectionLink>
+            </CardAction>
+          </CardHeader>
+          <CardContent>
             {data.continue_learning ? (
-              <Link href={`/lessons/${data.continue_learning.lesson_id}`} className="mt-4 flex items-center gap-4 rounded-xl bg-brand-50 p-4 transition-colors hover:bg-brand-100">
-                <PlayCircle className="size-10 shrink-0 text-brand-500" aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-muted">{data.continue_learning.course_title}</p>
-                  <p className="truncate font-semibold">{data.continue_learning.lesson_title}</p>
-                  <p className="text-xs text-muted">{data.continue_learning.duration_min} min</p>
-                </div>
-                <span className="hidden text-sm font-semibold text-brand-600 sm:inline">Continue →</span>
+              <Link
+                href={`/lessons/${data.continue_learning.lesson_id}`}
+                className="group flex items-center gap-4 rounded-xl border border-line bg-muted-bg/60 p-4 transition-colors hover:border-brand-200 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+              >
+                <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-brand-500 text-white shadow-sm">
+                  <PlayCircle className="size-6" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-xs text-muted">{data.continue_learning.course_title}</span>
+                  <span className="block truncate font-semibold text-ink">{data.continue_learning.lesson_title}</span>
+                  <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted">
+                    <Clock className="size-3.5" aria-hidden /> {data.continue_learning.duration_min} min
+                  </span>
+                </span>
+                <span className="hidden items-center gap-1 text-sm font-semibold text-brand-600 sm:inline-flex">
+                  Resume
+                  <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+                </span>
               </Link>
             ) : (
-              <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-dashed border-line p-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-line p-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-muted">Pick a course to start, or take the placement test to find your level.</p>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 gap-2">
                   <ButtonLink href="/learn" size="sm">Browse courses</ButtonLink>
                   <ButtonLink href="/assessment" size="sm" variant="secondary">Placement test</ButtonLink>
                 </div>
               </div>
             )}
-          </Card>
+          </CardContent>
+        </Card>
 
-          <section aria-labelledby="rec-heading">
-            <h2 id="rec-heading" className="mb-3 font-semibold">
-              Recommended for {level ? level.label.toLowerCase() : "you"}
-            </h2>
-            {data.recommended_courses.length ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {data.recommended_courses.map((c) => (
-                  <CourseCard key={c.id} course={c} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon={<BookOpen className="size-7" />} title="No courses published for your level yet" />
-            )}
-          </section>
-        </div>
-
-        <aside className="space-y-6">
-          <Card as="section" className="p-5">
-            <h2 className="flex items-center gap-2 font-semibold">
+        <Card style={delay(5.5)} className="animate-enter shadow-card">
+          <CardHeader>
+            <CardTitle as="h2" className="flex items-center gap-2">
               <CalendarClock className="size-4 text-brand-500" aria-hidden /> Upcoming deadlines
-            </h2>
+            </CardTitle>
+            <CardDescription>From opportunities you saved.</CardDescription>
+          </CardHeader>
+          <CardContent className="flex-1">
             {data.upcoming_deadlines.length ? (
-              <ul className="mt-3 divide-y divide-line">
+              <ul className="-mx-2">
                 {data.upcoming_deadlines.map((d) => (
-                  <li key={d.opportunity_id} className="py-2.5">
-                    <a href={d.official_url} target="_blank" rel="noopener noreferrer" className="text-sm font-medium hover:text-brand-600">
-                      {d.title}
-                    </a>
-                    <p className="text-xs text-muted">{new Date(d.deadline).toLocaleDateString(bn ? "bn-BD" : "en-GB", { dateStyle: "medium" })}</p>
-                  </li>
+                  <Deadline key={d.opportunity_id} {...d} locale={locale} now={now} />
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-muted">Deadlines of opportunities you save will show here.</p>
+              <p className="flex h-full items-center rounded-xl border border-dashed border-line p-4 text-sm text-muted">
+                Deadlines of opportunities you save will show here.{" "}
+                <Link href="/opportunities-hub" className="font-medium text-brand-600 hover:underline">
+                  Find opportunities
+                </Link>
+              </p>
             )}
-          </Card>
-
-          <Card as="section" className="p-5">
-            <h2 className="font-semibold">Your modules</h2>
-            <ul className="mt-3 space-y-2">
-              {data.modules.filter((m) => m.key !== "dashboard").map((m) => (
-                <li key={m.key} className="flex items-center justify-between text-sm">
-                  <span className={m.available ? "" : "text-muted"}>{m.title}</span>
-                  {m.available ? <Badge tone="success">Ready</Badge> : <Badge>Phase {m.phase}</Badge>}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </aside>
+          </CardContent>
+        </Card>
       </div>
+
+      <section aria-labelledby="rec-heading" style={delay(6)} className="animate-enter">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <h2 id="rec-heading" className="text-[15px] font-semibold">
+              Recommended for {level ? level.label.toLowerCase() : "you"}
+            </h2>
+            <p className="text-sm text-muted">Courses picked for your level.</p>
+          </div>
+          <SectionLink href="/learn">Browse all</SectionLink>
+        </div>
+        {data.recommended_courses.length ? (
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {data.recommended_courses.map((c) => (
+              <CourseCard key={c.id} course={c} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon={<BookOpen className="size-7" />} title="No courses published for your level yet" />
+        )}
+      </section>
     </div>
+  );
+}
+
+function Stat({ i, icon: Icon, label, value, note }: { i: number; icon: LucideIcon; label: string; value: number; note?: string }) {
+  return (
+    <Card size="compact" style={delay(i)} className="animate-enter gap-3 shadow-card">
+      <CardContent className="flex items-center gap-2 text-[13px] font-medium text-muted">
+        <span className="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-600">
+          <Icon className="size-4" strokeWidth={1.9} aria-hidden />
+        </span>
+        {label}
+      </CardContent>
+      <CardContent>
+        <Digits value={value} delay={420 + i * 70} className="text-3xl font-semibold tracking-tight text-ink" />
+        <p className={cn("mt-1 text-xs", note ? "text-success" : "text-transparent select-none")} aria-hidden={!note}>
+          {note ?? "·"}
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function Deadline({ title, deadline, official_url, locale, now }: { title: string; deadline: string; official_url: string; locale: string; now: number }) {
+  // Count whole calendar days between today and the deadline's day, in the visitor's time zone.
+  const date = new Date(deadline);
+  const days = Math.round((new Date(date).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+  const soon = days <= 7;
+  const left = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day");
+  return (
+    <li>
+      <a
+        href={official_url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="group flex items-center gap-3 rounded-xl p-2 transition-colors hover:bg-muted-bg focus-visible:outline-2 focus-visible:outline-brand-500"
+      >
+        <span className={cn("grid w-11 shrink-0 place-items-center rounded-lg border py-1 leading-none",
+          soon ? "border-brand-200 bg-brand-50 text-brand-700" : "border-line bg-card text-ink")}>
+          <span className="text-[10px] font-medium uppercase">{date.toLocaleDateString(locale, { month: "short" })}</span>
+          <span className="mt-0.5 text-base font-semibold tabular-nums">{date.toLocaleDateString(locale, { day: "numeric" })}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm font-medium text-ink group-hover:text-brand-600">{title}</span>
+          <span className={cn("text-xs", soon ? "text-brand-600" : "text-muted")}>{left}</span>
+        </span>
+        <ArrowUpRight className="size-4 shrink-0 text-muted transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+        <span className="sr-only">(opens official page)</span>
+      </a>
+    </li>
+  );
+}
+
+function SectionLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="group inline-flex items-center gap-1 rounded-md text-sm font-medium text-brand-600 hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-brand-500">
+      {children}
+      <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+    </Link>
   );
 }
