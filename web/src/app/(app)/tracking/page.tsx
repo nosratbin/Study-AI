@@ -4,6 +4,7 @@ import Link from "next/link";
 import clsx from "clsx";
 import { Activity, Flame, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { HeatCalendar } from "@/components/beui/charts/heat-calendar";
 import { Button, Card, LoadError, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -19,6 +20,21 @@ const COMPARE: { key: keyof WeekTotals; label: string; show: (n: number) => stri
   { key: "focus_minutes", label: "Focus time", show: hours },
   { key: "lessons_completed", label: "Lessons", show: String },
 ];
+
+const CAL_WEEKS = 5;
+
+/** The heat calendar wants values[week][day] in 0..1, Monday-first columns ending on the last day's week. */
+function heatValues(days: TrackingBoard["days"], top: number): number[][] {
+  const last = Date.parse(`${days[days.length - 1].day}T00:00:00Z`);
+  const lastMonday = last - ((new Date(last).getUTCDay() + 6) % 7) * 86_400_000;
+  const first = lastMonday - (CAL_WEEKS - 1) * 7 * 86_400_000;
+  const grid = Array.from({ length: CAL_WEEKS }, () => Array<number>(7).fill(0));
+  for (const d of days) {
+    const i = Math.round((Date.parse(`${d.day}T00:00:00Z`) - first) / 86_400_000);
+    if (i >= 0) grid[Math.floor(i / 7)][i % 7] = d.score / top;
+  }
+  return grid;
+}
 
 export default function TrackingPage() {
   const { data, error, reload } = useApi<TrackingBoard>("/planner/tracking");
@@ -62,18 +78,11 @@ export default function TrackingPage() {
 
       <Card as="section">
         <h2 className="font-semibold">Consistency</h2>
-        <p className="mt-1 text-sm text-muted">Each square is one day. Darker means more done.</p>
-        <ol className="mt-3 grid grid-cols-10 gap-1.5 sm:grid-cols-15">
-          {data.days.map((d) => {
-            const level = d.score === 0 ? 0 : Math.ceil((d.score / top) * 3);
-            return (
-              <li key={d.day} title={`${dayFmt(d.day)}: ${d.score} points`}
-                className={clsx("aspect-square rounded-md", ["bg-surface", "bg-brand-100", "bg-brand-300", "bg-brand-500"][level])}>
-                <span className="sr-only">{dayFmt(d.day)}: {d.score} points</span>
-              </li>
-            );
-          })}
-        </ol>
+        <p className="mt-1 text-sm text-muted">Each square is one day of the last 5 weeks. Stronger orange means more points. Hover or tap a day for its score.</p>
+        <div className="mt-3 overflow-x-auto">
+          <HeatCalendar weeks={CAL_WEEKS} values={heatValues(data.days, top)} maxCount={top} unit="points"
+            endDate={new Date(`${data.days[data.days.length - 1].day}T00:00:00Z`)} color="var(--color-brand-500)" />
+        </div>
       </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">

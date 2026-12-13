@@ -19,6 +19,9 @@ const eslintConfig = defineConfig([
     "src/components/beui/animated-sidebar.tsx",
     "src/components/beui/popover-morph.tsx",
     "src/components/beui/select.tsx",
+    // BeUI heat calendar (tracking board) and the motion tooltip it needs.
+    "src/components/beui/charts/**",
+    "src/components/beui/motion/**",
   ]),
 ]);
 
