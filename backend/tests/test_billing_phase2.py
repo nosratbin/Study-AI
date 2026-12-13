@@ -277,7 +277,7 @@ def test_monthly_quarterly_annual_reports_and_csv(client, db_session, plans):
     csv = client.get("/api/admin/revenue/reports.csv?period=quarterly", headers=admin)
     assert csv.status_code == 200 and csv.headers["content-type"].startswith("text/csv")
     lines = csv.text.strip().splitlines()
-    assert lines[0].startswith("Period,From,To,Gross revenue") and lines[-1].startswith("Total,,,4189,0,199,3990")
+    assert lines[0].startswith("Period,From,To,Gross revenue") and lines[-1].startswith("Total,,,4189,0,0,199,3990")
     assert client.get("/api/admin/revenue/reports?period=weekly", headers=admin).status_code == 422
 
 

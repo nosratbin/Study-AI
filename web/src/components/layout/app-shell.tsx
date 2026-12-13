@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
+  Award,
   BadgeCheck,
   Bell,
   Bot,
@@ -57,6 +58,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: Home, available: true },
   { href: "/learn", label: "Learning Center", icon: BookOpen, available: true },
+  { href: "/academies", label: "Academies", icon: Award, available: true },
   { href: "/tutor", label: "AI Tutor", icon: Bot, available: true },
   { href: "/assessment", label: "Assessment", icon: ClipboardCheck, available: true },
   { href: "/roadmap", label: "Roadmap", icon: Map, available: true },

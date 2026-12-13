@@ -35,7 +35,9 @@ export default function TestCheckoutPage() {
   if (payment.error) return <LoadError message={payment.error.message} onRetry={payment.reload} />;
   if (!payment.data) return <Spinner label="Opening checkout…" />;
   const p = payment.data;
-  const back = `/billing?payment=${encodeURIComponent(p.tran_id)}`;
+  // An academy purchase returns to its academy; everything else to billing, which shows the payment's outcome.
+  const academy = p.product_slug?.startsWith("academy-") ? p.product_slug.slice("academy-".length) : null;
+  const back = academy ? `/academies/${academy}` : `/billing?payment=${encodeURIComponent(p.tran_id)}`;
 
   async function complete(outcome: "paid" | "failed" | "canceled") {
     setError(null);
@@ -69,7 +71,7 @@ export default function TestCheckoutPage() {
             <TestModeBadge />
           </div>
           <CardDescription className="pt-2">Test checkout · {p.tran_id}</CardDescription>
-          <CardTitle as="h2" className="text-lg">{p.plan_name} · {p.billing_cycle === "yearly" ? "1 year" : "1 month"}</CardTitle>
+          <CardTitle as="h2" className="text-lg">{p.plan_name}{p.billing_cycle ? ` · ${p.billing_cycle === "yearly" ? "1 year" : "1 month"}` : " · one-off"}</CardTitle>
         </CardHeader>
 
         <CardContent className="space-y-5">

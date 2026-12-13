@@ -25,6 +25,7 @@ from app.schemas.growth import (
     ProjectUpdate,
     ReviewIn,
 )
+from app.services import commerce
 from app.services.guest import audience
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 from app.services.notify import notify
@@ -54,6 +55,7 @@ def project_out(db, p: Project, with_owner: bool = False) -> ProjectOut:
         documentation=p.documentation, status=p.status, is_public=p.is_public, feedback=p.feedback, score=p.score,
         reviewer_name=reviewer.full_name if reviewer else None, submitted_at=aware(p.submitted_at),
         reviewed_at=aware(p.reviewed_at), updated_at=aware(p.updated_at), owner_name=owner.full_name if owner else None,
+        paid_evaluation=str(p.id) in commerce.paid_evaluations(db, [p.id]),
     )
 
 
@@ -90,7 +92,8 @@ def challenge(slug: str, user: StudentUser, db: DbSession):
 def review_queue(staff: VerifiedTeacherUser, db: DbSession):
     rows = db.scalars(select(Project).join(User, User.id == Project.user_id)
                       .where(Project.status == ProjectStatus.submitted, audience(staff)).order_by(Project.submitted_at)).all()
-    return [project_out(db, p, with_owner=True) for p in rows]
+    out = [project_out(db, p, with_owner=True) for p in rows]
+    return sorted(out, key=lambda p: not p.paid_evaluation)  # paid evaluations first, each group oldest first
 
 
 @router.post("/{project_id}/review", response_model=ProjectOut)
@@ -100,8 +103,10 @@ def review(project_id: uuid.UUID, body: ReviewIn, request: Request, staff: Verif
         raise ApiError(404, "project_not_found", "No submitted project with that id.")
     if p.user_id == staff.id:
         raise ApiError(403, "forbidden", "You can't review your own project.")
+    commerce.check_review(db, p, body.score)
     p.feedback, p.score = body.feedback, body.score
     p.status, p.reviewed_by, p.reviewed_at = ProjectStatus.reviewed, staff.id, datetime.now(UTC)
+    commerce.after_review(db, p, body.score)
     db.add(AuditLog(actor_id=staff.id, action="project.review", target_type="project", target_id=str(p.id),
                     details={"score": body.score}, ip=client_ip(request)))
     notify(db, p.user_id, f"Your project was reviewed: {p.title}", "A teacher left feedback on your project.",

@@ -66,8 +66,8 @@ export default function InvoicePage() {
             <tbody>
               <tr className="border-b border-line">
                 <td className="py-3">
-                  <p className="font-medium">IccheGhuri {d.plan_name} · {d.billing_cycle === "yearly" ? "1 year" : "1 month"}</p>
-                  <p className="text-muted">{fmt(d.period_start)} to {fmt(d.period_end)}</p>
+                  <p className="font-medium">IccheGhuri {d.plan_name}{d.billing_cycle ? ` · ${d.billing_cycle === "yearly" ? "1 year" : "1 month"}` : " · one-off"}</p>
+                  <p className="text-muted">{d.billing_cycle ? `${fmt(d.period_start)} to ${fmt(d.period_end)}` : `Bought ${fmt(d.period_start)}`}</p>
                 </td>
                 <td className="py-3 text-right tabular-nums">{taka(d.list_amount)}</td>
               </tr>

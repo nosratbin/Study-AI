@@ -24,15 +24,15 @@ PLANS = [
     },
     {
         "slug": "plus", "name": "Student Plus", "tagline": "More AI help and deeper progress insight.",
-        "price_monthly": 199, "price_yearly": 1990, "limits": {"ai_messages_per_day": 100}, "highlight": True,
+        "price_monthly": 199, "price_yearly": 1990, "limits": {"ai_messages_per_day": 100, "advanced_assessments": True}, "highlight": True,
         "features": [f("Everything in Free"), f("AI Tutor: 100 messages a day"), f("Personalised learning analytics", True),
                      f("Advanced assessments", True), f("Priority Project Lab reviews", True)],
     },
     {
         "slug": "pro", "name": "Student Pro", "tagline": "The full AI learning coach for serious builders.",
-        "price_monthly": 399, "price_yearly": 3990, "limits": {"ai_messages_per_day": 200},
+        "price_monthly": 399, "price_yearly": 3990, "limits": {"ai_messages_per_day": 200, "advanced_assessments": True},
         "features": [f("Everything in Plus"), f("AI Tutor: 200 messages a day"), f("AI learning coach", True),
-                     f("AI mock interviews", True), f("Learning academies", True), f("Detailed project feedback", True)],
+                     f("AI mock interviews", True), f("Learning academies"), f("Detailed project feedback", True)],
     },
     {
         "slug": "institution", "name": "Institution", "tagline": "For schools, colleges and universities.",

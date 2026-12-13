@@ -49,6 +49,7 @@ export default function PassportPage() {
               <li key={c.course_id}>
                 <Card className="h-full p-5">
                   {c.is_demo && <Badge>Demo course</Badge>}
+                  {c.verified && <Badge tone="success">Verified · {c.score_percent}%</Badge>}
                   <p className="mt-1 font-semibold">{c.title}</p>
                   {c.certificate_code && (
                     <p className="mt-1 text-sm text-muted">
@@ -57,6 +58,19 @@ export default function PassportPage() {
                       {c.issued_at ? ` · ${formatDay(c.issued_at)}` : ""}
                     </p>
                   )}
+                </Card>
+              </li>
+            ))}
+            {p.academies.map((a) => (
+              <li key={a.certificate_code}>
+                <Card className="h-full border-success/30 p-5">
+                  <Badge tone="success">Academy · Verified</Badge>
+                  <p className="mt-1 font-semibold">{a.title}</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Certificate{" "}
+                    <Link className="font-mono text-brand-600 hover:underline" href={`/certificates/${a.certificate_code}`} target="_blank">{a.certificate_code}</Link>
+                    {` · ${formatDay(a.issued_at)}`}
+                  </p>
                 </Card>
               </li>
             ))}

@@ -26,6 +26,7 @@ from app.models.billing import (
     SubscriptionPlan,
 )
 from app.models.career import Career, CareerGoal
+from app.models.commerce import Academy, Entitlement, Product
 from app.models.enums import EducationLevel, Language, Role
 from app.models.growth import ProjectChallenge, StudyTask, SupportRequest, SupportResource
 from app.models.institution import (
@@ -41,9 +42,9 @@ from app.models.learning import Assessment, AssessmentQuestion, AssessmentResult
 from app.models.user import EmailVerification, RevokedToken, StudentProfile, TeacherProfile, User
 
 __all__ = [
-    "AIConversation", "AIMessage", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
-    "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
-    "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Project",
+    "AIConversation", "AIMessage", "Academy", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
+    "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Entitlement", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
+    "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Product", "Project",
     "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask",
     "Subscription", "SubscriptionPlan", "SupportRequest", "SupportResource", "TeacherProfile", "User",
 ]

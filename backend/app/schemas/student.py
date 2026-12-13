@@ -73,6 +73,7 @@ class CourseCard(BaseModel):
     is_demo: bool
     # No lessons yet, only a planned outline: shown as "Coming soon".
     coming_soon: bool = False
+    competency: str | None = None  # UNESCO level: understand / apply / create
 
 
 class NextLesson(BaseModel):

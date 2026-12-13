@@ -1,6 +1,7 @@
 # Business & Revenue module: what's left
 
-Status as of 13 December 2026. Phases 1–4 of the spec's roadmap are built (PR #1, branch `feature/revenue-module`).
+Status as of 14 December 2026. Phases 1–5 are built. Phases 1–4 came in PR #1 (branch `feature/revenue-module`); Phase 5 is
+described in `REVENUE-PHASE-5.md`.
 This file lists what the original spec asks for that isn't built yet, plus follow-ups found along the way.
 
 ## Done (for reference)
@@ -11,18 +12,18 @@ This file lists what the original spec asks for that isn't built yet, plus follo
 | 2. Business management | Revenue dashboard (MRR, ARR, ARPU, conversion, churn, CAC, LTV, gross profit); expenses; monthly, quarterly and annual P&L reports with CSV; coupons; scholarships; refunds |
 | 3. Institutional business | Institution registration and verification, licences (seats, term, payment, renewal, invoices), join codes and invites with consent, institution portal (students, CSV, assignments, analytics), partners and partner-sponsored scholarships |
 | 4. Business intelligence | 6-month forecast, subscription movement and retention, AI usage cost by plan, rule-based checks, AI-written business reviews, monthly and quarterly performance reports |
+| 5. Course monetization | UNESCO levels on every course; one-off products and entitlements; 5 learning academies (3 open), each with a capstone, final exam and certificate (included in Pro or ৳999 once); verified certificates (৳299); paid project evaluations (৳199); advanced assessment tier for Plus; admin Products and Exam review pages |
 
 ## Not built yet
 
 ### Revenue models from the spec
 
-1. **Learning academies (paid)**: Python, AI & ML, Web Development, Data Science, Career Preparation.
-   - Group catalogue courses into academies and decide which plan (Pro) or one-off price unlocks each.
-   - Needs: an `academies` model or a course `tier`, access checks on lessons, and "Pro" labels in the catalogue.
-   - Student Pro lists "Learning academies" as *coming soon* until this ships.
-2. **Premium courses and course monetization**: individual paid courses or premium-only courses. Nothing gates a course by plan today.
-3. **Certification and assessment revenue**: optional paid skill assessments, paid project evaluation, and verified certificates.
-   - Certificates are free today (issued when every lesson is done). A paid "verified" layer needs a product, a checkout for one-off items (checkout only sells plans now) and a verification page.
+1. **Academy content still to write**:
+   - Data Science and Web Development show as "Coming soon" until their courses have lessons.
+   - Exam drafts must be reviewed and published by an admin at /admin/billing/exams.
+2. **Premium-only courses**: not planned. Lessons stay free on purpose; academies and certificates are what students pay for.
+3. **Advanced practice tests**: the tier and its Plus gating exist, but no test is written. Write some, mark them
+   `advanced`, publish them, then switch off "soon" for Plus's "Advanced assessments".
 4. **Workshops and training**: live workshops, bootcamps and AI training programmes, with schedules, seats, registration and one-off payments. Not started.
 5. **Corporate sponsorships**: partners exist and can fund scholarships, but there is no sponsor-facing report or sponsored cohort programme.
 6. **Custom institutional programmes**: institutions can assign existing courses but can't get a custom learning programme.
@@ -32,11 +33,10 @@ This file lists what the original spec asks for that isn't built yet, plus follo
 | Plan | Feature | Needs |
 |---|---|---|
 | Student Plus | Personalised learning analytics | Student-facing analytics page gated by plan |
-| Student Plus | Advanced assessments | Assessment `tier` and gating |
+| Student Plus | Advanced assessments | Tier and gating are built; needs advanced tests written |
 | Student Plus | Priority Project Lab reviews | Review queue ordering by plan |
 | Student Pro | AI learning coach | Coach mode for the AI Tutor |
 | Student Pro | AI mock interviews | Interview flow on top of `llm.py` |
-| Student Pro | Learning academies | See item 1 above |
 | Student Pro | Detailed project feedback | Longer AI or teacher feedback for Pro |
 
 Flip `soon` in `backend/app/seed_plans.py` and re-run it against the live database when each one ships.

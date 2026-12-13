@@ -127,6 +127,8 @@ class AssessmentCard(BaseModel):
     best_percent: int | None
     last_result_id: str | None
     in_progress_attempt_id: str | None
+    tier: str = "basic"  # "advanced" needs Student Plus or Pro
+    locked: bool = False  # advanced test the student's plan doesn't include
 
 
 class QuestionOut(BaseModel):
@@ -186,7 +188,10 @@ class ResultOut(BaseModel):
     recommended_level: EducationLevel | None
     current_level: EducationLevel | None
     suggested_courses: list[CourseCard]
-    review: list[ReviewItem]
+    review: list[ReviewItem]  # empty for final exams, so the questions stay fair for later attempts
+    is_final_exam: bool = False
+    pass_percent: int | None = None
+    passed: bool | None = None
 
 
 # ---------- AI tutor ----------

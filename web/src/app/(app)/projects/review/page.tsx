@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ClipboardCheck, ExternalLink, ShieldAlert } from "lucide-react";
-import { Alert, Button, Card, EmptyState, Field, Input, LoadError, PageHeader, Spinner, Textarea } from "@/components/ui";
+import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHeader, Spinner, Textarea } from "@/components/ui";
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
@@ -27,7 +27,7 @@ function Queue() {
   if (isNotVerified(q.error)) return <NotVerifiedNotice title="Project reviews" />;
   return (
     <div className="space-y-6 animate-fade-up">
-      <PageHeader title="Project reviews" subtitle="Oldest submissions first. Your feedback and optional score are shown to the student." />
+      <PageHeader title="Project reviews" subtitle="Paid evaluations first, then oldest submissions first. Your feedback and optional score are shown to the student." />
       {q.error ? (
         <LoadError message={q.error.message} onRetry={q.reload} />
       ) : !q.data ? (
@@ -40,7 +40,10 @@ function Queue() {
             <li key={p.id}>
               <Card className="space-y-3 p-5">
                 <div>
-                  <p className="font-semibold">{p.title}</p>
+                  <p className="flex flex-wrap items-center gap-2 font-semibold">
+                    {p.title}
+                    {p.paid_evaluation && <Badge tone="brand">Paid evaluation · score required</Badge>}
+                  </p>
                   <p className="text-sm text-muted">
                     {p.owner_name} · {p.challenge ? p.challenge.title : "Own idea"} · submitted {p.submitted_at ? formatDay(p.submitted_at) : "—"}
                   </p>
@@ -96,8 +99,9 @@ function ReviewForm({ p, onDone, onCancel }: { p: Project; onDone: () => void; o
       <Field label="Feedback" htmlFor={`fb-${p.id}`} error={errors.feedback} hint="What works, what to improve, and one concrete next step.">
         <Textarea id={`fb-${p.id}`} value={feedback} onChange={(e) => setFeedback(e.target.value)} minLength={10} maxLength={5000} required invalid={!!errors.feedback} />
       </Field>
-      <Field label="Score (0–100)" htmlFor={`sc-${p.id}`} optional error={errors.score}>
-        <Input id={`sc-${p.id}`} type="number" min={0} max={100} value={score} onChange={(e) => setScore(e.target.value)} className="max-w-32" />
+      <Field label="Score (0–100)" htmlFor={`sc-${p.id}`} optional={!p.paid_evaluation} error={errors.score}
+        hint={p.paid_evaluation ? "The student paid for a scored evaluation: score it against the challenge rubric." : undefined}>
+        <Input id={`sc-${p.id}`} type="number" min={0} max={100} required={p.paid_evaluation} value={score} onChange={(e) => setScore(e.target.value)} className="max-w-32" />
       </Field>
       <div className="flex gap-2">
         <Button type="submit" loading={busy}>Send review</Button>

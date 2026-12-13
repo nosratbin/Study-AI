@@ -7,7 +7,7 @@ Financial tables never hold academic data, and payments never store card numbers
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text, false
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -61,12 +61,16 @@ class Subscription(IdMixin, TimestampMixin, Base):
 
 class Payment(IdMixin, TimestampMixin, Base):
     __tablename__ = "payments"
-    __table_args__ = (Index("ix_payments_status_created", "status", "created_at"),)
+    __table_args__ = (Index("ix_payments_status_created", "status", "created_at"),
+                      CheckConstraint("(plan_id IS NULL) <> (product_id IS NULL)", name="plan_xor_product"))
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    plan_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("subscription_plans.id", ondelete="RESTRICT"))
+    # Exactly one of plan_id (a plan period) or product_id (a one-off product, phase 5).
+    plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subscription_plans.id", ondelete="RESTRICT"))
+    product_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("products.id", ondelete="RESTRICT"), index=True)
+    target: Mapped[str] = mapped_column(String(36), default="", server_default="")  # see Entitlement.target
     subscription_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("subscriptions.id", ondelete="SET NULL"))
-    billing_cycle: Mapped[BillingCycle] = mapped_column(str_enum(BillingCycle, "payment_cycle"))
+    billing_cycle: Mapped[BillingCycle | None] = mapped_column(str_enum(BillingCycle, "payment_cycle"))  # None for products
     amount: Mapped[int] = mapped_column(Integer)  # BDT actually charged (after any coupon)
     list_amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # plan price before the coupon
     discount_amount: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
@@ -86,7 +90,12 @@ class Payment(IdMixin, TimestampMixin, Base):
     # Gateway status fields kept for support (session key, risk level). Never card numbers.
     details: Mapped[dict] = mapped_column(JSON, default=dict)
 
-    plan: Mapped[SubscriptionPlan] = relationship(lazy="joined", foreign_keys=[plan_id])
+    plan: Mapped[SubscriptionPlan | None] = relationship(lazy="joined", foreign_keys=[plan_id])
+    product: Mapped["Product | None"] = relationship(lazy="joined", foreign_keys=[product_id])
+
+    @property
+    def item_name(self) -> str:
+        return self.plan.name if self.plan else self.product.name if self.product else "Item"
     coupon: Mapped["Coupon | None"] = relationship(lazy="joined", foreign_keys=[coupon_id])
 
 
@@ -99,7 +108,7 @@ class Invoice(IdMixin, TimestampMixin, Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("payments.id", ondelete="CASCADE"), unique=True)
     plan_name: Mapped[str] = mapped_column(String(80))
-    billing_cycle: Mapped[BillingCycle] = mapped_column(str_enum(BillingCycle, "invoice_cycle"))
+    billing_cycle: Mapped[BillingCycle | None] = mapped_column(str_enum(BillingCycle, "invoice_cycle"))  # None for products
     amount: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(3), default="BDT")
     period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))

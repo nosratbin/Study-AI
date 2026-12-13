@@ -27,6 +27,7 @@ from app.models import (
 )
 from app.models.enums import ProgressStatus, ProjectStatus, VerificationStatus
 from app.schemas.growth import (
+    AcademyCertificate,
     AssessmentSummary,
     CompletedCourse,
     PassportOut,
@@ -91,9 +92,17 @@ def _courses(db: Session, user_id: uuid.UUID) -> tuple[list[CompletedCourse], li
         item = CompletedCourse(course_id=str(course.id), title=course.title, level=course.level, category=course.category,
                                completed_lessons=done[course.id], total_lessons=total,
                                certificate_code=cert.certificate_code if cert else None,
-                               issued_at=aware(cert.issued_at) if cert else None, is_demo=course.is_demo)
+                               issued_at=aware(cert.issued_at) if cert else None, is_demo=course.is_demo,
+                               verified=bool(cert and cert.verified_at), score_percent=cert.score_percent if cert else None)
         (complete if total and done[course.id] >= total else partial).append(item)
     return complete, partial
+
+
+def _academies(db: Session, user_id: uuid.UUID) -> list[AcademyCertificate]:
+    rows = db.scalars(select(Certificate).where(Certificate.user_id == user_id, Certificate.academy_id.is_not(None))
+                      .order_by(Certificate.issued_at.desc())).all()
+    return [AcademyCertificate(title=c.title, certificate_code=c.certificate_code, issued_at=aware(c.issued_at),
+                               score_percent=c.score_percent) for c in rows]
 
 
 def _projects(db: Session, user_id: uuid.UUID) -> list[PassportProject]:
@@ -138,7 +147,7 @@ def build_passport(db: Session, user: User) -> PassportOut:
     return PassportOut(
         full_name=user.full_name, education_level=profile.education_level if profile else None,
         institution=profile.institution if profile else None, is_minor=bool(profile and profile.is_minor),
-        courses=complete, in_progress_courses=partial, assessments=assessments, projects=projects, records=records,
+        courses=complete, academies=_academies(db, user.id), in_progress_courses=partial, assessments=assessments, projects=projects, records=records,
         skills=_skills(complete, projects, records),
         share=ShareState(enabled=bool(profile and profile.passport_token), token=profile.passport_token if profile else None,
                          shared_at=aware(profile.passport_shared_at) if profile else None),
@@ -169,5 +178,6 @@ def public_passport(db: Session, user: User) -> PublicPassportOut:
     return PublicPassportOut(
         display_name=display_name(user), education_level=profile.education_level if profile else None,
         institution=None if (profile and profile.is_minor) else (profile.institution if profile else None),
-        courses=complete, projects=projects, records=records, skills=_skills(complete, projects, records),
+        courses=complete, academies=_academies(db, user.id), projects=projects, records=records,
+        skills=_skills(complete, projects, records),
     )

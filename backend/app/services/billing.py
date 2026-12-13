@@ -150,7 +150,12 @@ def _coupon_error(message: str) -> ApiError:
 
 def quote(db: Session, user: User, plan: SubscriptionPlan, cycle: BillingCycle, code: str | None) -> Quote:
     """The price this student pays for `plan`/`cycle`, after an optional coupon. Raises coupon_invalid with the reason."""
-    list_amount = check_purchasable(plan, cycle)
+    return apply_coupon(db, user, check_purchasable(plan, cycle), plan.slug, plan.name, cycle, code)
+
+
+def apply_coupon(db: Session, user: User, list_amount: int, item_slug: str, item_name: str, cycle: BillingCycle | None,
+                 code: str | None) -> Quote:
+    """A coupon's `plan_slugs` may also name products (phase 5). A coupon limited to billing cycles never fits a product."""
     if not code or not code.strip():
         return Quote(list_amount, 0, list_amount, None)
     c = db.scalar(select(Coupon).where(Coupon.code == normalise_code(code)))
@@ -161,9 +166,9 @@ def quote(db: Session, user: User, plan: SubscriptionPlan, cycle: BillingCycle, 
         raise _coupon_error("That coupon isn't active yet.")
     if c.ends_at and aware(c.ends_at) <= now:
         raise _coupon_error("That coupon has expired.")
-    if c.plan_slugs and plan.slug not in c.plan_slugs:
-        raise _coupon_error(f"That coupon doesn't apply to {plan.name}.")
-    if c.cycles and cycle.value not in c.cycles:
+    if c.plan_slugs and item_slug not in c.plan_slugs:
+        raise _coupon_error(f"That coupon doesn't apply to {item_name}.")
+    if c.cycles and (cycle is None or cycle.value not in c.cycles):
         raise _coupon_error(f"That coupon only works on {' or '.join(c.cycles)} billing.")
     used = db.scalar(select(func.count()).select_from(CouponRedemption).where(CouponRedemption.coupon_id == c.id)) or 0
     if c.max_redemptions is not None and used >= c.max_redemptions:
@@ -194,14 +199,21 @@ def start_checkout(db: Session, user: User, plan: SubscriptionPlan, cycle: Billi
     if covered and plan_rank(plan) <= plan_rank(covered):
         raise ApiError(409, "institution_covered", f"Your institution's licence already gives you {covered.name}.")
     q = quote(db, user, plan, cycle, coupon_code)
-    payment = Payment(user_id=user.id, plan_id=plan.id, billing_cycle=cycle, amount=q.amount, list_amount=q.list_amount,
-                      discount_amount=q.discount, coupon_id=q.coupon.id if q.coupon else None, currency=plan.currency,
-                      provider=PaymentProvider(s.payment_provider), tran_id=new_tran_id(), details={})
+    return open_payment(db, user, q, Payment(plan_id=plan.id, billing_cycle=cycle, currency=plan.currency))
+
+
+def open_payment(db: Session, user: User, q: Quote, payment: Payment) -> tuple[Payment, str]:
+    """Fill in the price and gateway for a new plan or product payment, then start the gateway session."""
+    s = get_settings()
+    payment.user_id, payment.amount, payment.list_amount, payment.discount_amount = user.id, q.amount, q.list_amount, q.discount
+    payment.coupon_id = q.coupon.id if q.coupon else None
+    payment.provider, payment.tran_id, payment.details = PaymentProvider(s.payment_provider), new_tran_id(), {}
     db.add(payment)
     db.flush()
+    db.refresh(payment)  # load plan/product for the gateway's product name
     if payment.provider == PaymentProvider.sslcommerz:
         try:
-            url = _sslcommerz_session(user, plan, payment)
+            url = _sslcommerz_session(user, payment)
         except ApiError:
             db.commit()  # keep the failed attempt (and its reason) for support
             raise
@@ -234,6 +246,17 @@ def mark_paid(db: Session, payment: Payment, *, provider_ref: str | None = None,
         db.add(CouponRedemption(coupon_id=payment.coupon_id, user_id=payment.user_id, payment_id=payment.id,
                                 discount_amount=payment.discount_amount))
 
+    user = db.get(User, payment.user_id)
+    if payment.product_id:  # one-off product (phase 5): grant it, invoice it, no subscription period
+        from app.services.commerce import grant  # commerce imports this module
+
+        grant(db, payment)
+        _invoice(db, payment, user, now, now, now)
+        notify(db, payment.user_id, f"Purchase complete: {payment.product.name}",
+               f"Payment of ৳{payment.amount:,} received. Your invoice is ready.", kind="info", link="/billing")
+        db.commit()
+        return payment
+
     sub = current_subscription(db, payment.user_id)
     if sub and sub.plan_id == payment.plan_id and not sub.sponsored:
         # Same plan: the new period starts where the current one ends.
@@ -255,19 +278,21 @@ def mark_paid(db: Session, payment: Payment, *, provider_ref: str | None = None,
         db.flush()
     payment.subscription_id = sub.id
 
-    user = db.get(User, payment.user_id)
     plan = payment.plan
-    db.add(Invoice(
-        number=f"INV-{now:%Y%m}-{payment.tran_id[-8:]}", user_id=payment.user_id, payment_id=payment.id,
-        plan_name=plan.name, billing_cycle=payment.billing_cycle, amount=payment.amount, currency=payment.currency,
-        period_start=start, period_end=period_end(start, payment.billing_cycle),
-        billed_name=user.full_name, billed_email=user.email, issued_at=now,
-        note="Test payment: no money was charged." if get_settings().payments_test_mode else None,
-    ))
+    _invoice(db, payment, user, now, start, period_end(start, payment.billing_cycle))
     notify(db, payment.user_id, f"You're on {plan.name}",
            f"Payment of ৳{payment.amount:,} received. Your invoice is ready.", kind="info", link="/billing")
     db.commit()
     return payment
+
+
+def _invoice(db: Session, payment: Payment, user: User, now: datetime, start: datetime, end: datetime) -> None:
+    db.add(Invoice(
+        number=f"INV-{now:%Y%m}-{payment.tran_id[-8:]}", user_id=payment.user_id, payment_id=payment.id,
+        plan_name=payment.item_name, billing_cycle=payment.billing_cycle, amount=payment.amount, currency=payment.currency,
+        period_start=start, period_end=end, billed_name=user.full_name, billed_email=user.email, issued_at=now,
+        note="Test payment: no money was charged." if get_settings().payments_test_mode else None,
+    ))
 
 
 def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
@@ -280,6 +305,10 @@ def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
     payment.refunded_at = now
     payment.refund_reason = reason[:300]
     payment.refunded_by = admin.id
+    if payment.product_id:
+        from app.services.commerce import revoke
+
+        revoke(db, payment)
     sub = db.get(Subscription, payment.subscription_id) if payment.subscription_id else None
     if sub and sub.status == SubscriptionStatus.active:
         months = 12 if payment.billing_cycle == BillingCycle.yearly else 1
@@ -291,7 +320,7 @@ def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
         else:
             sub.current_period_end = new_end
     notify(db, payment.user_id, "Payment refunded",
-           f"Your payment of ৳{payment.amount:,} for {payment.plan.name} was refunded.", kind="info", link="/billing")
+           f"Your payment of ৳{payment.amount:,} for {payment.item_name} was refunded.", kind="info", link="/billing")
     db.commit()
     return payment.provider == PaymentProvider.sslcommerz
 
@@ -381,7 +410,7 @@ def _callback_base() -> str:
     return (s.payment_callback_base_url or s.web_app_url).rstrip("/") + s.api_prefix
 
 
-def _sslcommerz_session(user: User, plan: SubscriptionPlan, payment: Payment) -> str:
+def _sslcommerz_session(user: User, payment: Payment) -> str:
     gw, base = _gw(), _callback_base()
     profile = user.student_profile
     data = {
@@ -396,7 +425,7 @@ def _sslcommerz_session(user: User, plan: SubscriptionPlan, payment: Payment) ->
         "cus_city": (profile.district if profile and profile.district else "Dhaka")[:50], "cus_postcode": "1000",
         "cus_country": "Bangladesh", "cus_phone": "01700000000",
         "shipping_method": "NO", "num_of_item": "1",
-        "product_name": f"IccheGhuri {plan.name} ({payment.billing_cycle.value})"[:255],
+        "product_name": f"IccheGhuri {payment.item_name}{f' ({payment.billing_cycle.value})' if payment.billing_cycle else ''}"[:255],
         "product_category": "education", "product_profile": "non-physical-goods",
         "value_a": str(payment.id),
     }

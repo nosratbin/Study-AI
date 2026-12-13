@@ -54,6 +54,7 @@ pnpm vitest run src/lib/validation.test.ts -t "name"             # single test
 - **Sessions**: tokens carry `jti` and `sid`. Logout writes both to `revoked_tokens` (`sid:<id>` keys); `is_revoked(db, payload)` checks both.
 - **Phase 4 modules**: `growth.py` models (challenges, study tasks, support directory/requests). Routes: `projects.py`, `skills.py` (passport, plus `public_router` for `/api/public/*`), `mindcare.py`, `planner.py`, and `admin_care.py`. Certificates are issued in `services/passport.py` when a course's lessons are all completed.
 - **Business & Revenue** (`billing.py`, `institutions.py` routes and services, `services/revenue.py`): plans, test/SSLCommerz checkout, invoices, coupons, scholarships, expenses, reports. Institutions buy licences (seats on a plan for a term); students join by code or by accepting an invite (never added without consent) and get the licence plan through `billing.effective_plan` while the institution is verified and a licence runs. Licence payments are recorded by an admin and count as revenue on the paid day. The institution portal shows academic data for the institution's own students only, never MindCare, planner or emails (there is a test for this). Business intelligence (`services/forecast.py`, `services/intelligence.py`, `routes/intelligence.py`): subscription movement and cohorts, an explainable 6-month forecast, AI usage cost by plan (counts tokens, never reads messages), rule-based checks, AI-written reviews (`business_insights`, the model gets aggregates only) and monthly/quarterly performance reports.
+- **Course monetization (revenue phase 5)**: `models/commerce.py` (`Academy`, `Product`, `Entitlement`), `services/commerce.py`, `routes/academies.py`, `seed_academies.py`, `seed_exams.py`. A payment has exactly one of `plan_id` / `product_id` (CHECK). One-off sales count in revenue and P&L, never in MRR or the forecast. `commerce.has_access` = an entitlement, or the effective plan listed in `product.included_in_plans`. Lessons and completion certificates stay free. Final exams are `Assessment.kind == final_exam` (hidden from /assessments, no answer review, limited attempts). They go through `commerce.check_can_start` / `after_exam`, which issue academy certificates and verified badges. Exam drafts are seeded unpublished; an admin publishes them at /admin/billing/exams. `courses.competency` holds the UNESCO level, set from `COMPETENCY` in `catalog.py`.
 - **Encryption at rest**: `app/core/crypto.py` `seal`/`unseal` (Fernet, `DATA_ENCRYPTION_KEY`; production refuses to start without it). Use it for MindCare notes and support requests. Mood numbers stay plain.
 - **AI**: `app/services/llm.py`. Chat runs through `ChainProvider`: Groq models (`GROQ_MODELS`, OpenAI-style API, each model has its own free quota of 30 req / 8k tokens a minute) -> Gemini (`GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS`) -> Z.ai (`ZAI_MODELS`, GLM Flash). Providers without a key are skipped; any error or timeout hands over to the next. Embeddings always use Gemini. Tests override `get_llm` with `tests/fakes.py:FakeLLM`; `tests/test_llm_chain.py` covers the chain with `httpx.MockTransport`, `rag.py` (chunk, embed, pgvector cosine retrieve), `tutor.py` (prompts). Tutor quizzes are practice-only, never stored.
 - **Module availability**: unreleased modules show as disabled nav items. Flip `available` in `NAV`/`BOTTOM` (`app-shell.tsx`) and `MODULES`/`CURRENT_PHASE` (`backend/app/services/dashboard.py`) when a phase ships.
@@ -103,3 +104,17 @@ RULES:
   docs authoring     build an integration package, and every field it holds
   upgrade --from <old version> --apply   run after a dependency bump
 <!-- ASTRYX:END -->
+
+## Agent skills
+
+### Issue tracker
+
+Local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five roles (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix), recorded as a `Status:` line. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context (root `GLOSSARY.md` + `docs/adr/`, created lazily). See `docs/agents/domain.md`.

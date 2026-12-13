@@ -96,7 +96,7 @@ def _invoice_ids(db, payment_ids: list[uuid.UUID]) -> dict[uuid.UUID, str]:
 
 
 def payment_out(p: Payment, invoice_id: str | None) -> dict:
-    return dict(id=str(p.id), tran_id=p.tran_id, plan_name=p.plan.name, billing_cycle=p.billing_cycle, amount=p.amount,
+    return dict(id=str(p.id), tran_id=p.tran_id, plan_name=p.item_name, product_slug=p.product.slug if p.product else None, billing_cycle=p.billing_cycle, amount=p.amount,
                 list_amount=p.list_amount or p.amount, discount_amount=p.discount_amount, coupon_code=p.coupon.code if p.coupon else None,
                 currency=p.currency, provider=p.provider, status=p.status, method=p.method, failure_reason=p.failure_reason,
                 created_at=aware(p.created_at), paid_at=aware(p.paid_at), refunded_at=aware(p.refunded_at),
@@ -329,7 +329,7 @@ def revenue_overview(admin: AdminUser, db: DbSession):
                              mrr=round(by_plan.get(p.id, (0, 0.0))[1])) for p in plans],
         daily_revenue=[{"date": d, "amount": a} for d, a in daily.items()],
         **{key: k[key] for key in ("revenue_30d", "mrr", "arr", "arpu", "paying_subscribers", "sponsored_subscribers",
-                                   "conversion_rate", "churn_rate_30d", "new_paying_30d", "cac_30d", "ltv", "refunds_30d",
+                                   "conversion_rate", "churn_rate_30d", "new_paying_30d", "cac_30d", "ltv", "refunds_30d", "one_off_revenue_30d",
                                    "discounts_30d", "expenses_30d", "gross_profit_30d", "ai_cost_per_student_30d", "students",
                                    "student_mrr", "institution_mrr", "institutions_active", "licensed_seats", "seats_used",
                                    "licenses_unpaid", "licenses_expiring_30d", "institution_revenue_30d", "partners_active")},

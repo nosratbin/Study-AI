@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ClipboardCheck, Clock, Compass, History, ListOrdered, PlayCircle, RotateCcw } from "lucide-react";
+import { ClipboardCheck, Clock, Compass, History, ListOrdered, Lock, PlayCircle, RotateCcw } from "lucide-react";
 import { Badge, ButtonLink, Card, EmptyState, LoadError, PageHeader, Spinner } from "@/components/ui";
 import { useApi } from "@/lib/use-api";
 import { levelLabel, type AssessmentCard } from "@/lib/types";
@@ -51,6 +51,7 @@ export default function AssessmentsPage() {
                   <h3 className="font-semibold leading-snug">{a.title}</h3>
                   <div className="flex shrink-0 gap-1">
                     <Badge tone="brand">{levelLabel(a.level)}</Badge>
+                    {a.tier === "advanced" && <Badge>Advanced</Badge>}
                     {a.is_demo && <Badge>Demo</Badge>}
                   </div>
                 </div>
@@ -86,6 +87,14 @@ function Meta({ a }: { a: AssessmentCard }) {
 }
 
 function Actions({ a, primaryLabel }: { a: AssessmentCard; primaryLabel: string }) {
+  if (a.locked)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <ButtonLink href="/billing" variant="secondary">
+          <Lock className="size-4" aria-hidden /> Unlock with Student Plus
+        </ButtonLink>
+      </div>
+    );
   return (
     <div className="flex flex-wrap items-center gap-2">
       {a.in_progress_attempt_id ? (

@@ -42,6 +42,8 @@ export interface CourseCard {
   is_demo: boolean;
   /** No lessons yet, only an outline. */
   coming_soon?: boolean;
+  /** UNESCO AI Competency Framework level. */
+  competency?: Competency | null;
 }
 
 export interface Dashboard {
@@ -190,6 +192,9 @@ export interface AssessmentCard {
   best_percent: number | null;
   last_result_id: string | null;
   in_progress_attempt_id: string | null;
+  tier: "basic" | "advanced";
+  /** Advanced test the student's plan doesn't include. */
+  locked: boolean;
 }
 
 export interface Question {
@@ -242,7 +247,11 @@ export interface AssessmentResult {
   recommended_level: EducationLevel | null;
   current_level: EducationLevel | null;
   suggested_courses: CourseCard[];
+  /** Empty for final exams, so the questions stay fair for later attempts. */
   review: ReviewItem[];
+  is_final_exam: boolean;
+  pass_percent: number | null;
+  passed: boolean | null;
 }
 
 export type ChatLanguage = "auto" | "en" | "bn";
@@ -462,6 +471,8 @@ export interface Project {
   reviewed_at: string | null;
   updated_at: string;
   owner_name: string | null;
+  /** A paid evaluation is waiting: review it first and give a rubric score. */
+  paid_evaluation: boolean;
 }
 
 export interface AIFeedback {
@@ -524,6 +535,16 @@ export interface CompletedCourse {
   issued_at: string | null;
   /** Seeded demo course: its certificate is labelled "Demo". */
   is_demo: boolean;
+  /** Passed the course's final exam. */
+  verified: boolean;
+  score_percent: number | null;
+}
+
+export interface AcademyCertificate {
+  title: string;
+  certificate_code: string;
+  issued_at: string;
+  score_percent: number | null;
 }
 
 export interface PassportProject {
@@ -549,6 +570,7 @@ export interface Passport {
   institution: string | null;
   is_minor: boolean;
   courses: CompletedCourse[];
+  academies: AcademyCertificate[];
   in_progress_courses: CompletedCourse[];
   assessments: { title: string; score: number; max_score: number; recommended_level: EducationLevel | null; completed_at: string | null }[];
   projects: PassportProject[];
@@ -562,6 +584,7 @@ export interface PublicPassport {
   education_level: EducationLevel | null;
   institution: string | null;
   courses: CompletedCourse[];
+  academies: AcademyCertificate[];
   projects: PassportProject[];
   records: SkillRecord[];
   skills: string[];
@@ -574,6 +597,10 @@ export interface CertificateCheck {
   holder: string | null;
   issued_at: string | null;
   is_demo: boolean;
+  kind: "completion" | "academy" | null;
+  /** Passed a final exam scored from stored answer keys. */
+  verified: boolean;
+  score_percent: number | null;
 }
 
 export const MOOD_TAGS = ["exams", "homework", "family", "friends", "sleep", "health", "future", "money", "sports", "achievement"] as const;
@@ -916,8 +943,12 @@ export interface Subscription {
 export interface Payment {
   id: string;
   tran_id: string;
+  /** Plan or product name. */
   plan_name: string;
-  billing_cycle: BillingCycle;
+  /** Set for one-off products (academies, verified certificates, evaluations). */
+  product_slug: string | null;
+  /** Null for one-off products. */
+  billing_cycle: BillingCycle | null;
   amount: number;
   list_amount: number;
   discount_amount: number;
@@ -960,7 +991,8 @@ export interface Invoice {
   id: string;
   number: string;
   plan_name: string;
-  billing_cycle: BillingCycle;
+  /** Null for one-off products. */
+  billing_cycle: BillingCycle | null;
   amount: number;
   currency: string;
   period_start: string;
@@ -1009,6 +1041,7 @@ export interface RevenueOverview {
   cac_30d: number | null;
   ltv: number | null;
   refunds_30d: number;
+  one_off_revenue_30d: number;
   discounts_30d: number;
   expenses_30d: number;
   gross_profit_30d: number;
@@ -1089,6 +1122,7 @@ export interface ReportRow {
   end: string;
   gross_revenue: number;
   institution_revenue: number;
+  one_off_revenue: number;
   refunds: number;
   net_revenue: number;
   discounts: number;
@@ -1434,4 +1468,130 @@ export interface Performance {
   ai: { messages: number; tokens: number; active_students: number; spend: number; cost_per_message: number | null };
   institutions: { licences_paid: number; licence_revenue: number; partners_active: number };
   insight: { headline: string; created_at: string } | null;
+}
+
+/* ---------- Business & Revenue phase 5: academies, products, verified certificates ---------- */
+
+export type Competency = "understand" | "apply" | "create";
+export const COMPETENCY_LABELS: Record<Competency, string> = { understand: "Understand", apply: "Apply", create: "Create" };
+
+export type ProductKind = "academy" | "verified_certificate" | "project_evaluation";
+
+export interface Product {
+  id: string;
+  slug: string;
+  kind: ProductKind;
+  name: string;
+  description: string;
+  price: number;
+  currency: string;
+  included_in_plans: string[];
+  is_active: boolean;
+}
+
+export interface ProductAccess {
+  product: Product | null;
+  owned: boolean;
+  via_plan: boolean;
+  has_access: boolean;
+}
+
+export interface ExamInfo {
+  id: string;
+  title: string;
+  question_count: number;
+  time_limit_min: number | null;
+  pass_percent: number | null;
+  max_attempts: number | null;
+  attempts_used: number;
+  passed: boolean;
+  best_percent: number | null;
+  can_start: boolean;
+  blocked_reason: string | null;
+}
+
+export interface CapstoneInfo {
+  challenge_id: string;
+  slug: string;
+  title: string;
+  summary: string;
+  project_id: string | null;
+  project_status: ProjectStatus | null;
+  score: number | null;
+  pass_score: number;
+  passed: boolean;
+}
+
+export interface AcademyCard {
+  slug: string;
+  name: string;
+  summary: string;
+  competencies: Competency[];
+  course_count: number;
+  available_count: number;
+  coming_soon: boolean;
+  percent: number;
+  access: ProductAccess;
+  certificate_code: string | null;
+}
+
+export interface AcademyDetail extends AcademyCard {
+  description: string;
+  courses: CourseCard[];
+  exam: ExamInfo | null;
+  capstone: CapstoneInfo | null;
+  courses_done: boolean;
+}
+
+export interface PurchaseQuote {
+  product_slug: string;
+  list_amount: number;
+  discount_amount: number;
+  amount: number;
+  coupon_code: string | null;
+  coupon_description: string | null;
+}
+
+export interface Entitlement {
+  id: string;
+  product: Product;
+  target: string;
+  target_title: string | null;
+  granted_at: string;
+  used_at: string | null;
+}
+
+export interface Verification {
+  course_id: string;
+  available: boolean;
+  access: ProductAccess;
+  course_completed: boolean;
+  verified: boolean;
+  certificate_code: string | null;
+  score_percent: number | null;
+  exam: ExamInfo | null;
+}
+
+export interface AdminQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+  correct_option: number;
+  explanation: string | null;
+  topic_tag: string;
+}
+
+export interface AdminExam {
+  id: string;
+  title: string;
+  topic: string;
+  kind: "practice" | "final_exam";
+  tier: "basic" | "advanced";
+  academy_name: string | null;
+  course_title: string | null;
+  is_published: boolean;
+  time_limit_min: number | null;
+  pass_percent: number | null;
+  max_attempts: number | null;
+  questions: AdminQuestion[];
 }

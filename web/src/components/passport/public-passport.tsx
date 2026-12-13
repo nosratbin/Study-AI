@@ -46,6 +46,25 @@ export function PublicPassportView() {
         )}
       </header>
 
+      {p.academies.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Academy certificates</h2>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {p.academies.map((a) => (
+              <li key={a.certificate_code}>
+                <Card className="h-full p-5">
+                  <Badge tone="success">Verified</Badge>
+                  <p className="mt-1 font-semibold">{a.title}</p>
+                  <a className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline" href={`/certificates/${a.certificate_code}`}>
+                    <ShieldCheck className="size-3.5" aria-hidden /> Verify certificate {a.certificate_code}
+                  </a>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {p.courses.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Courses completed</h2>
@@ -54,6 +73,7 @@ export function PublicPassportView() {
               <li key={c.course_id}>
                 <Card className="h-full p-5">
                   {c.is_demo && <Badge>Demo course</Badge>}
+                  {c.verified && <Badge tone="success">Verified</Badge>}
                   <p className="mt-1 font-semibold">{c.title}</p>
                   {c.certificate_code && (
                     <a className="mt-1 inline-flex items-center gap-1 text-sm text-brand-600 hover:underline" href={`/certificates/${c.certificate_code}`}>
@@ -149,7 +169,13 @@ export function CertificateCheckView() {
       ) : c.data.valid ? (
         <Card className="space-y-3 p-8 text-center">
           <BadgeCheck className="mx-auto size-10 text-success" aria-hidden />
-          <p className="text-lg font-semibold">Valid IccheGhuri certificate</p>
+          <p className="text-lg font-semibold">Valid IccheGhuri {c.data.kind === "academy" ? "academy " : ""}certificate</p>
+          {c.data.verified && (
+            <p className="text-sm">
+              <Badge tone="success">Verified</Badge> The holder passed a timed final exam, scored only from fixed answer keys
+              {c.data.score_percent !== null ? `, with ${c.data.score_percent}%` : ""}.
+            </p>
+          )}
           {c.data.is_demo && (
             <p className="text-sm">
               <Badge>Demo course</Badge> This course is sample content from the IccheGhuri demo, not an accredited course.

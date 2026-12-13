@@ -43,8 +43,8 @@ export default function ResultPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 animate-fade-up">
-      <Link href="/assessment" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> All assessments
+      <Link href={r.is_final_exam ? "/academies" : "/assessment"} className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden /> {r.is_final_exam ? "Academies" : "All assessments"}
       </Link>
 
       {search.get("expired") === "1" && <Alert>Time ran out before your answers were submitted, so this attempt was closed with the answers the server had.</Alert>}
@@ -70,6 +70,14 @@ export default function ResultPage() {
           </div>
         </div>
       </Card>
+
+      {r.is_final_exam && (
+        <Alert tone={r.passed ? "success" : "info"}>
+          {r.passed
+            ? `You passed (pass mark ${r.pass_percent}%). Your certificate is updated on your Skill Passport once every other step is done.`
+            : `The pass mark is ${r.pass_percent}%. Review the lessons for the topics above, then try again if you have attempts left. Exam answers aren't shown, so the questions stay fair.`}
+        </Alert>
+      )}
 
       {rec && (
         <Card as="section" className="border-brand-200 p-6">
@@ -167,6 +175,7 @@ export default function ResultPage() {
         </section>
       )}
 
+      {r.review.length > 0 && (
       <Card as="section" className="p-0">
         <button onClick={() => setShowReview((v) => !v)} className="flex w-full items-center justify-between p-5 text-left font-semibold" aria-expanded={showReview}>
           Review your answers
@@ -192,6 +201,7 @@ export default function ResultPage() {
           </ol>
         )}
       </Card>
+      )}
     </div>
   );
 }

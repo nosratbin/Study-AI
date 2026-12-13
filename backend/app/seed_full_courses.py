@@ -97,7 +97,8 @@ def seed_catalog(db: Session) -> dict[str, int]:
     Lessons are only written when a course has none, so a teacher's edits are never overwritten. A course that was
     "Coming soon" gets its lessons once its Markdown file exists. Old demo courses are unpublished, not deleted.
     """
-    from app.catalog import CATALOG, EXTRA_META, RETIRED_DEMO_SLUGS
+    from app.catalog import CATALOG, COMPETENCY, EXTRA_META, RETIRED_DEMO_SLUGS
+    from app.models.enums import CompetencyLevel
 
     stats = {"created": 0, "filled": 0, "retired": 0}
     for i, c in enumerate(CATALOG):
@@ -113,6 +114,9 @@ def seed_catalog(db: Session) -> dict[str, int]:
             _lessons_from_file(course)
             stats["filled"] += 1
         course.outline = None if course.lessons or has_file else c.get("outline")
+    db.flush()  # the app's sessions don't autoflush; new courses must be visible to the query below
+    for course in db.scalars(select(Course).where(Course.slug.in_(COMPETENCY))):
+        course.competency = CompetencyLevel(COMPETENCY[course.slug])
     for slug, meta in EXTRA_META.items():
         if course := db.scalar(select(Course).where(Course.slug == slug)):
             course.skills, course.resources = meta["skills"], meta["resources"]

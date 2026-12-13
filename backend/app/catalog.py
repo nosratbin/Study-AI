@@ -409,3 +409,19 @@ RETIRED_DEMO_SLUGS = [
     "what-is-ai-school", "first-steps-coding-school", "python-fundamentals-college", "ai-fundamentals-college",
     "machine-learning-university", "deep-learning-university",
 ]
+
+
+# UNESCO AI Competency Framework for Students: Understand (foundations, literacy, ethics), Apply (tools, practice,
+# data analysis) and Create (projects, system design). Every catalogue and full course gets one level.
+COMPETENCY: dict[str, str] = {
+    "computers-digital-literacy-school": "understand", "maths-logic-coding-school": "understand",
+    "scratch-python-school": "understand", "data-statistics-charts-school": "understand",
+    "ai-ml-basics-school": "understand", "robotics-iot-school": "apply", "physics-motion-force-energy-school": "understand",
+    "python-oop-college": "apply", "maths-for-ml-college": "apply", "data-science-python-college": "apply",
+    "sql-databases-college": "apply", "ml-regression-classification-college": "apply", "deep-learning-nlp-intro-college": "apply",
+    "cybersecurity-ai-safety-college": "understand", "business-fundamentals-college": "apply",
+    "algorithms-advanced-python-university": "create", "optimisation-for-ml-university": "apply",
+    "data-engineering-university": "create", "ml-reinforcement-learning-university": "create",
+    "cnn-rnn-transformers-university": "create", "nlp-llms-rag-university": "create", "ai-agents-university": "create",
+    "mlops-deployment-university": "create", "ai-research-product-university": "create", "git-github-university": "apply",
+}

@@ -106,6 +106,7 @@ class ProjectOut(BaseModel):
     reviewed_at: datetime | None
     updated_at: datetime
     owner_name: str | None = None  # only on the teacher review queue
+    paid_evaluation: bool = False  # a paid evaluation is waiting: review it first and give a rubric score
 
 
 class ReviewIn(BaseModel):
@@ -175,6 +176,15 @@ class CompletedCourse(BaseModel):
     certificate_code: str | None
     issued_at: datetime | None
     is_demo: bool = False  # seeded demo course: its certificate is labelled "Demo"
+    verified: bool = False  # passed the course's final exam (phase 5)
+    score_percent: int | None = None
+
+
+class AcademyCertificate(BaseModel):
+    title: str
+    certificate_code: str
+    issued_at: datetime
+    score_percent: int | None
 
 
 class AssessmentSummary(BaseModel):
@@ -208,6 +218,7 @@ class PassportOut(BaseModel):
     institution: str | None
     is_minor: bool
     courses: list[CompletedCourse]
+    academies: list[AcademyCertificate] = []
     in_progress_courses: list[CompletedCourse]
     assessments: list[AssessmentSummary]
     projects: list[PassportProject]
@@ -225,6 +236,7 @@ class PublicPassportOut(BaseModel):
     education_level: EducationLevel | None
     institution: str | None  # hidden for students under 18
     courses: list[CompletedCourse]
+    academies: list[AcademyCertificate] = []
     projects: list[PassportProject]
     records: list[SkillRecordOut]
     skills: list[str]
@@ -237,6 +249,9 @@ class CertificateCheckOut(BaseModel):
     holder: str | None = None
     issued_at: datetime | None = None
     is_demo: bool = False
+    kind: str | None = None  # completion / academy
+    verified: bool = False  # passed a final exam scored from stored answer keys
+    score_percent: int | None = None
 
 
 # ---------- MindCare ----------

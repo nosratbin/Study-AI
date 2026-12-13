@@ -14,7 +14,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { BillingCycle, BillingMe, Checkout, Payment, Plan, Quote } from "@/lib/types";
+import type { BillingCycle, BillingMe, Checkout, Entitlement, Payment, Plan, Quote } from "@/lib/types";
 
 export default function BillingPage() {
   const me = useApi<BillingMe>("/billing/me");
@@ -136,6 +136,7 @@ export default function BillingPage() {
         <PlanCards plans={plans.data} cycle={cycle} currentSlug={currentSlug} quotes={quotes} action={action} />
       </section>
 
+      <Purchases />
       <History payments={me.data.payments} />
     </div>
   );
@@ -290,7 +291,7 @@ function History({ payments }: { payments: Payment[] }) {
               {payments.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell className="whitespace-nowrap">{dateFmt.format(new Date(p.created_at))}</TableCell>
-                  <TableCell>{p.plan_name} <span className="text-muted">· {p.billing_cycle}</span></TableCell>
+                  <TableCell>{p.plan_name} <span className="text-muted">· {p.billing_cycle ?? "one-off"}</span></TableCell>
                   <TableCell className="text-right tabular-nums">
                     {taka(p.amount)}
                     {p.discount_amount > 0 && <span className="block text-xs text-success">{p.coupon_code}: −{taka(p.discount_amount)}</span>}
@@ -366,5 +367,45 @@ function CouponBox({ applied, checking, error, quotes, onApply }: {
         <TicketPercent className="size-4" aria-hidden /> Apply
       </Button>
     </form>
+  );
+}
+
+/** One-off purchases still in use: academies, verified certificates, project evaluations. Hidden when there are none. */
+function Purchases() {
+  const { data } = useApi<Entitlement[]>("/me/entitlements");
+  if (!data?.length) return null;
+  const link = (e: Entitlement) =>
+    e.product.kind === "academy" ? `/academies/${e.product.slug.replace(/^academy-/, "")}` : e.product.kind === "project_evaluation" ? `/projects/${e.target}` : null;
+  return (
+    <Card className="animate-enter shadow-card [animation-delay:180ms]">
+      <CardHeader>
+        <CardTitle as="h2">My purchases</CardTitle>
+        <CardDescription>Bought once, yours to keep. A refund takes the access back.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-line">
+          {data.map((e) => {
+            const href = link(e);
+            return (
+              <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                <span>
+                  <span className="font-medium">{e.product.name}</span>
+                  {e.target_title && e.product.kind !== "academy" && <span className="text-muted"> · {e.target_title}</span>}
+                  {e.used_at && <span className="text-muted"> · done</span>}
+                </span>
+                <span className="flex items-center gap-3 text-muted">
+                  {dateFmt.format(new Date(e.granted_at))}
+                  {href && (
+                    <Link href={href} className="font-medium text-brand-600 hover:text-brand-700">
+                      Open
+                    </Link>
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }

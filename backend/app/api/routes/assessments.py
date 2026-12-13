@@ -25,6 +25,8 @@ from app.schemas.learning import (
     SubmitIn,
     TopicScore,
 )
+from app.models.enums import AssessmentKind, AssessmentTier
+from app.services import commerce
 from app.services.assessment import TIME_GRACE_S, pct, recommend_level, score_attempt, strengths_weaknesses
 from app.services.learning import course_card, lesson_counts, load_progress
 
@@ -74,8 +76,10 @@ def _finalize(db: Session, user: User, a: Assessment, r: AssessmentResult, submi
 def list_assessments(user: StudentUser, db: DbSession):
     level = user.student_profile.education_level if user.student_profile else None
     assessments = db.scalars(
-        select(Assessment).options(selectinload(Assessment.questions)).where(Assessment.is_published.is_(True))
+        select(Assessment).options(selectinload(Assessment.questions)).where(
+            Assessment.is_published.is_(True), Assessment.kind == AssessmentKind.practice)  # final exams live on academy/course pages
     ).all()
+    advanced_ok = commerce.can_take_advanced(db, user)
     results = db.scalars(
         select(AssessmentResult).where(AssessmentResult.user_id == user.id).order_by(AssessmentResult.created_at.desc())
     ).all()
@@ -90,6 +94,7 @@ def list_assessments(user: StudentUser, db: DbSession):
             best_percent=max((round(100 * r.score / r.max_score) for r in done if r.max_score), default=None),
             last_result_id=str(done[0].id) if done else None,
             in_progress_attempt_id=str(open_.id) if open_ else None,
+            tier=a.tier.value, locked=a.tier == AssessmentTier.advanced and not advanced_ok,
         ))
     # Placement first, then the student's own level, then general/other levels.
     out.sort(key=lambda c: (not c.is_placement, c.level != level, c.level is None, c.title))
@@ -111,6 +116,7 @@ def start_attempt(assessment_id: uuid.UUID, user: StudentUser, db: DbSession):
         elif attempt is None:
             attempt = r  # resume
     if attempt is None:
+        commerce.check_can_start(db, user, a)
         attempt = AssessmentResult(user_id=user.id, assessment_id=a.id, score=0, max_score=len(a.questions), answers={},
                                    topic_breakdown={})
         db.add(attempt)
@@ -133,6 +139,7 @@ def submit_attempt(attempt_id: uuid.UUID, body: SubmitIn, user: StudentUser, db:
         db.commit()
         raise ApiError(409, "attempt_expired", "Time ran out for this attempt, so it was closed. You can start a new one.")
     _finalize(db, user, a, r, {str(k): v for k, v in body.answers.items()})
+    commerce.after_exam(db, user, a)
     db.commit()
     return _result_out(db, user, a, r)
 
@@ -166,7 +173,10 @@ def _result_out(db: Session, user: User, a: Assessment, r: AssessmentResult) -> 
     counts = lesson_counts(db)
     candidates = sorted(candidates, key=lambda c: counts.get(c.id, 0) == 0)  # courses you can start now before "Coming soon"
     answers = r.answers or {}
+    exam = a.kind == AssessmentKind.final_exam
     return ResultOut(
+        is_final_exam=exam, pass_percent=a.pass_percent if exam else None,
+        passed=(100 * r.score >= (a.pass_percent or 0) * r.max_score) if exam and r.max_score else None,
         result_id=str(r.id), assessment_id=str(a.id), title=a.title, is_placement=a.is_placement,
         score=r.score, max_score=r.max_score, percent=round(100 * r.score / r.max_score) if r.max_score else 0,
         completed_at=_aware(r.completed_at),
@@ -177,5 +187,5 @@ def _result_out(db: Session, user: User, a: Assessment, r: AssessmentResult) -> 
             ReviewItem(question_id=str(q.id), prompt=q.prompt, options=q.options, your_answer=answers.get(str(q.id)),
                        is_correct=answers.get(str(q.id)) == q.correct_option, explanation=q.explanation)
             for q in a.questions
-        ],
+        ] if not exam else [],
     )

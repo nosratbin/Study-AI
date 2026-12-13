@@ -70,6 +70,12 @@ export default function AdminBillingPage() {
             MRR is {taka(o.student_mrr)} from students and {taka(o.institution_mrr)} from {o.institutions_active} institution licence{o.institutions_active === 1 ? "" : "s"} ({o.seats_used} of {o.licensed_seats} seats in use
             {o.licenses_unpaid ? `, ${o.licenses_unpaid} unpaid` : ""}). <Link href="/admin/institutions" className="font-medium text-brand-600 hover:underline">Institutions</Link>
           </p>
+          {o.one_off_revenue_30d > 0 && (
+            <p className="mt-4 text-xs text-muted">
+              {taka(o.one_off_revenue_30d)} of the last 30 days&apos; revenue came from one-off sales (academies, verified certificates, evaluations). It isn&apos;t
+              part of MRR. <Link href="/admin/billing/products" className="font-medium text-brand-600 hover:underline">Products</Link>
+            </p>
+          )}
           {(o.refunds_30d > 0 || o.discounts_30d > 0) && (
             <p className="mt-4 text-xs text-muted">
               Refunded {taka(o.refunds_30d)} and gave {taka(o.discounts_30d)} in coupon discounts in the last 30 days.
@@ -211,7 +217,7 @@ export default function AdminBillingPage() {
                       <span className="block font-medium text-ink">{p.user_name}</span>
                       <span className="block text-xs text-muted">{p.user_email}</span>
                     </TableCell>
-                    <TableCell>{p.plan_name} <span className="text-muted">· {p.billing_cycle}</span></TableCell>
+                    <TableCell>{p.plan_name} <span className="text-muted">· {p.billing_cycle ?? "one-off"}</span></TableCell>
                     <TableCell className="text-right tabular-nums">
                       {taka(p.amount)}
                       {p.discount_amount > 0 && <span className="block text-xs text-success">{p.coupon_code}</span>}
@@ -316,7 +322,9 @@ function RefundDialog({ payment, onClose, onDone }: { payment: AdminPayment; onC
         <DialogHeader>
           <DialogTitle>Refund {taka(payment.amount)}?</DialogTitle>
           <DialogDescription>
-            {payment.user_name} loses the {payment.billing_cycle === "yearly" ? "year" : "month"} of {payment.plan_name} this payment bought.
+            {payment.billing_cycle
+              ? `${payment.user_name} loses the ${payment.billing_cycle === "yearly" ? "year" : "month"} of ${payment.plan_name} this payment bought.`
+              : `${payment.user_name} loses access to ${payment.plan_name}. Certificates already earned stay.`}
             The student is notified and this is written to the audit log.
           </DialogDescription>
         </DialogHeader>

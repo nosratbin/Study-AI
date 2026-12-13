@@ -5,6 +5,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import (
+    academies,
     admin,
     admin_care,
     admin_users,
@@ -60,7 +61,7 @@ def create_app() -> FastAPI:
               opportunities.router, google.router, admin.router, projects.router, skills.router, skills.public_router,
               mindcare.router, planner.router, admin_care.router, notifications.router, teacher.router, admin_users.router,
               careers.router, billing.router, billing.admin_router,
-              institutions.router, institutions.admin_router, intelligence.router):
+              institutions.router, institutions.admin_router, intelligence.router, academies.router, academies.admin_router):
         app.include_router(r, prefix=s.api_prefix)
     return app
 

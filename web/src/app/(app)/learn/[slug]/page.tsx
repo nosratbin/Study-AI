@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 import { Badge, ButtonLink, Card, LoadError, Progress, Spinner } from "@/components/ui";
 import { categoryLabel } from "@/lib/courses";
 import { useApi } from "@/lib/use-api";
-import { levelLabel, type CourseDetail, type LessonSummary, type LibraryItem, type RelatedLink } from "@/lib/types";
+import { VerificationCard } from "@/components/academies/commerce";
+import { COMPETENCY_LABELS, levelLabel, type CourseDetail, type LessonSummary, type LibraryItem, type RelatedLink } from "@/lib/types";
 
 export default function CoursePage() {
   const { slug } = useParams<{ slug: string }>();
@@ -33,6 +34,7 @@ export default function CoursePage() {
           <Badge>{categoryLabel(course.category)}</Badge>
           {course.is_demo && <Badge>Demo</Badge>}
           {course.coming_soon && <Badge>Coming soon</Badge>}
+          {course.competency && <Badge tone="brand">UNESCO: {COMPETENCY_LABELS[course.competency]}</Badge>}
         </div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{course.title}</h1>
         <p className="mt-2 max-w-2xl text-muted">{course.description}</p>
@@ -60,6 +62,8 @@ export default function CoursePage() {
         </div>
         )}
       </Card>
+
+      {!course.coming_soon && <VerificationCard courseId={course.id} />}
 
       {course.outline.length > 0 && (
         <section aria-labelledby="outline-heading" className="space-y-3">

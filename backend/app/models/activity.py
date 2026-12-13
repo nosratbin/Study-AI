@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, IdMixin, TimestampMixin
 from app.models.enums import (
     ApplicationStatus,
+    CertificateKind,
     ChatRole,
     EducationLevel,
     Language,
@@ -149,13 +150,20 @@ class SkillRecord(IdMixin, TimestampMixin, Base):
 
 class Certificate(IdMixin, TimestampMixin, Base):
     __tablename__ = "certificates"
-    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_certificates_user_course"),)
+    __table_args__ = (UniqueConstraint("user_id", "course_id", name="uq_certificates_user_course"),
+                      UniqueConstraint("user_id", "academy_id", name="uq_certificates_user_academy"))
 
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     course_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("courses.id", ondelete="SET NULL"))
+    academy_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("academies.id", ondelete="SET NULL"))
+    kind: Mapped[CertificateKind] = mapped_column(str_enum(CertificateKind, "certificate_kind"), default=CertificateKind.completion,
+                                                  server_default=CertificateKind.completion.value)
     title: Mapped[str] = mapped_column(String(200))
     certificate_code: Mapped[str] = mapped_column(String(40), unique=True)
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Verified: the holder passed a final exam scored from stored answer keys (a course's paid exam, or the academy exam).
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score_percent: Mapped[int | None] = mapped_column(SmallInteger)
 
 
 # ---------- Mentorship ----------

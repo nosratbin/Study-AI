@@ -198,6 +198,35 @@ class PartnerStatus(StrEnum):
     inactive = "inactive"
 
 
+class CompetencyLevel(StrEnum):
+    """UNESCO AI Competency Framework for Students: the three progression levels."""
+
+    understand = "understand"
+    apply = "apply"
+    create = "create"
+
+
+class ProductKind(StrEnum):
+    academy = "academy"  # unlocks one learning academy (exam, capstone, academy certificate)
+    verified_certificate = "verified_certificate"  # per course: final exam -> Verified badge
+    project_evaluation = "project_evaluation"  # per project: a teacher scores it against the rubric
+
+
+class AssessmentKind(StrEnum):
+    practice = "practice"  # placement and topic tests, listed on /assessment
+    final_exam = "final_exam"  # academy exam or verified-certificate exam: limited attempts, no answer review
+
+
+class AssessmentTier(StrEnum):
+    basic = "basic"
+    advanced = "advanced"  # Student Plus and up
+
+
+class CertificateKind(StrEnum):
+    completion = "completion"  # every lesson of a course done (free)
+    academy = "academy"  # every available course of an academy, its exam and its capstone
+
+
 def str_enum(enum_cls: type[StrEnum], name: str) -> SAEnum:
     return SAEnum(
         enum_cls,

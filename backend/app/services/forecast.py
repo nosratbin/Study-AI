@@ -95,8 +95,9 @@ class Book:
 
 def load_book(db: Session) -> Book:
     rows = db.scalars(select(Subscription).where(Subscription.sponsored.is_(False))).all()
+    # Plan payments only: one-off products (phase 5) aren't recurring, so they stay out of MRR movement and the forecast.
     payments = db.scalars(select(Payment).where(Payment.status.in_([PaymentStatus.paid, PaymentStatus.refunded]),
-                                                Payment.paid_at.is_not(None)).order_by(Payment.paid_at)).all()
+                                                Payment.paid_at.is_not(None), Payment.plan_id.is_not(None)).order_by(Payment.paid_at)).all()
     latest: dict[uuid.UUID, Payment] = {}
     for p in payments:
         if p.subscription_id:

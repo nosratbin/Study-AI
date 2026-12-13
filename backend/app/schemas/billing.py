@@ -21,6 +21,7 @@ class PlanFeature(BaseModel):
 
 class PlanLimits(BaseModel):
     ai_messages_per_day: Annotated[int, Field(ge=1, le=10_000)] | None = None
+    advanced_assessments: bool | None = None  # phase 5: the advanced assessment tier
 
 
 class PlanOut(BaseModel):
@@ -117,10 +118,11 @@ class SubscriptionOut(BaseModel):
 
 
 class PaymentOut(BaseModel):
+    product_slug: str | None = None  # set for one-off products (phase 5)
     id: str
     tran_id: str
     plan_name: str
-    billing_cycle: BillingCycle
+    billing_cycle: BillingCycle | None  # None for one-off products
     amount: int
     list_amount: int
     discount_amount: int
@@ -141,7 +143,7 @@ class InvoiceOut(BaseModel):
     id: str
     number: str
     plan_name: str
-    billing_cycle: BillingCycle
+    billing_cycle: BillingCycle | None  # None for one-off products
     amount: int
     currency: str
     period_start: datetime
@@ -214,6 +216,7 @@ class RevenueOverviewOut(BaseModel):
     cac_30d: int | None
     ltv: int | None
     refunds_30d: int
+    one_off_revenue_30d: int = 0
     discounts_30d: int
     expenses_30d: int
     gross_profit_30d: int

@@ -140,4 +140,5 @@ def check_certificate(code: str, db: DbSession):
     holder = db.get(User, cert.user_id)
     course = db.get(Course, cert.course_id) if cert.course_id else None
     return CertificateCheckOut(valid=True, code=code, title=cert.title, holder=display_name(holder) if holder else None,
-                               issued_at=aware(cert.issued_at), is_demo=bool(course and course.is_demo))
+                               issued_at=aware(cert.issued_at), is_demo=bool(course and course.is_demo),
+                               kind=cert.kind.value, verified=cert.verified_at is not None, score_percent=cert.score_percent)

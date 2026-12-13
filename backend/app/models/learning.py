@@ -5,7 +5,7 @@ from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Intege
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, IdMixin, TimestampMixin
-from app.models.enums import EducationLevel, ProgressStatus, str_enum
+from app.models.enums import AssessmentKind, AssessmentTier, CompetencyLevel, EducationLevel, ProgressStatus, str_enum
 
 
 class Course(IdMixin, TimestampMixin, Base):
@@ -28,6 +28,8 @@ class Course(IdMixin, TimestampMixin, Base):
     skills: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Digital library: free official or openly licensed resources [{"title", "url", "source", "kind"}].
     resources: Mapped[list[dict]] = mapped_column(JSON, default=list, server_default="[]")
+    # UNESCO AI Competency Framework level: understand / apply / create.
+    competency: Mapped[CompetencyLevel | None] = mapped_column(str_enum(CompetencyLevel, "course_competency"))
 
     lessons: Mapped[list["Lesson"]] = relationship(back_populates="course", order_by="Lesson.order_index", cascade="all, delete-orphan")
 
@@ -59,6 +61,14 @@ class Assessment(IdMixin, TimestampMixin, Base):
     is_placement: Mapped[bool] = mapped_column(Boolean, default=False)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    kind: Mapped[AssessmentKind] = mapped_column(str_enum(AssessmentKind, "assessment_kind"), default=AssessmentKind.practice,
+                                                 server_default=AssessmentKind.practice.value)
+    tier: Mapped[AssessmentTier] = mapped_column(str_enum(AssessmentTier, "assessment_tier"), default=AssessmentTier.basic,
+                                                 server_default=AssessmentTier.basic.value)
+    # Final exams: an academy's exam, or (with course_id) a course's verified-certificate exam.
+    academy_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("academies.id", ondelete="SET NULL"), index=True)
+    pass_percent: Mapped[int | None] = mapped_column(SmallInteger)
+    max_attempts: Mapped[int | None] = mapped_column(SmallInteger)
 
     questions: Mapped[list["AssessmentQuestion"]] = relationship(
         back_populates="assessment", order_by="AssessmentQuestion.order_index", cascade="all, delete-orphan"

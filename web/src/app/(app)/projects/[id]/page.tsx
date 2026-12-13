@@ -7,7 +7,9 @@ import { ArrowLeft, ExternalLink, Lock, Sparkles } from "lucide-react";
 import { Alert, Badge, Button, Card, Field, Input, LoadError, Spinner, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { PROJECT_STATUS, formatDay, type AIFeedback, type Project } from "@/lib/types";
+import { PROJECT_STATUS, formatDay, type AIFeedback, type Entitlement, type Product, type Project } from "@/lib/types";
+import { usePurchase } from "@/components/academies/commerce";
+import { taka } from "@/components/billing/plan-cards";
 
 const MIN_DOC = 80;
 
@@ -136,6 +138,8 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
         </Alert>
       )}
 
+      {locked && <EvaluationOffer project={project} />}
+
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
 
       <Card className="space-y-5 p-5 sm:p-6">
@@ -216,5 +220,28 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
         </p>
       )}
     </div>
+  );
+}
+
+/** A submitted project can get a paid, scored evaluation: it goes to the top of the teachers' review queue. */
+function EvaluationOffer({ project }: { project: Project }) {
+  const products = useApi<Product[]>("/products");
+  const mine = useApi<Entitlement[]>("/me/entitlements");
+  const purchase = usePurchase();
+  const product = products.data?.find((p) => p.slug === "project-evaluation");
+  if (!product || !mine.data) return null;
+  if (project.paid_evaluation || mine.data.some((e) => e.product.slug === product.slug && e.target === project.id))
+    return <Alert tone="info">Paid evaluation booked: a teacher reviews this project first and gives it a score out of 100.</Alert>;
+  return (
+    <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="font-semibold">Want a scored evaluation?</p>
+        <p className="text-sm text-muted">{product.description} Free reviews stay available; this one goes first.</p>
+        {purchase.error && <p className="mt-2 text-sm text-danger">{purchase.error}</p>}
+      </div>
+      <Button variant="secondary" loading={purchase.busy} onClick={() => purchase.buy(product.slug, project.id)} className="shrink-0">
+        Book for {taka(product.price)}
+      </Button>
+    </Card>
   );
 }
