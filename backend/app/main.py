@@ -14,6 +14,7 @@ from app.api.routes import (
     auth,
     billing,
     careers,
+    coach,
     courses,
     google,
     institutions,
@@ -58,7 +59,7 @@ def create_app() -> FastAPI:
     install_request_logging(app)
     install_error_handlers(app)
 
-    for r in (public.router, auth.router, students.router, courses.router, assessments.router, ai.router,
+    for r in (public.router, auth.router, students.router, courses.router, assessments.router, ai.router, coach.router,
               opportunities.router, google.router, admin.router, projects.router, skills.router, skills.public_router,
               mindcare.router, planner.router, admin_care.router, notifications.router, teacher.router, admin_users.router,
               careers.router, billing.router, billing.admin_router,

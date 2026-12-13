@@ -24,6 +24,9 @@ class PlanLimits(BaseModel):
     advanced_assessments: bool | None = None  # phase 5: the advanced assessment tier
     learning_analytics: bool | None = None  # the student analytics page
     priority_reviews: bool | None = None  # Project Lab reviews before free students' projects
+    ai_coach: bool | None = None  # Student Pro: weekly AI coach plan
+    mock_interviews: bool | None = None  # Student Pro: AI mock interviews
+    detailed_feedback: bool | None = None  # Student Pro: detailed AI project feedback
 
 
 class PlanOut(BaseModel):

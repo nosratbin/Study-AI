@@ -7,6 +7,8 @@ import clsx from "clsx";
 import {
   Award,
   BarChart3,
+  Compass,
+  Mic,
   BadgeCheck,
   Bell,
   Bot,
@@ -82,6 +84,8 @@ const NAV: NavItem[] = [
   { href: "/mindcare", label: "MindCare", icon: HeartHandshake, available: true, roles: ["student"] },
   { href: "/passport", label: "Skill Passport", icon: Medal, available: true, roles: ["student"] },
   { href: "/analytics", label: "Learning analytics", icon: BarChart3, available: true, roles: ["student"] },
+  { href: "/coach", label: "AI Coach", icon: Compass, available: true, roles: ["student"] },
+  { href: "/interview", label: "Mock interview", icon: Mic, available: true, roles: ["student"] },
   { href: "/billing", label: "Plans & billing", icon: CreditCard, available: true, roles: ["student"] },
   { href: "/institution", label: "Institution", icon: School, available: true, roles: ["student", "teacher"] },
   { href: "/notifications", label: "Notifications", icon: Bell, available: true },

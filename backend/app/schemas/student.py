@@ -1,5 +1,5 @@
 from datetime import UTC, date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -171,3 +171,46 @@ class ContactIn(BaseModel):
         except EmailNotValidError as e:
             raise ValueError(f"Invalid email: {e}")
         return self
+
+
+# ---------- Student Pro: AI learning coach and mock interviews ----------
+
+
+class CoachGoal(BaseModel):
+    title: str
+    why: str
+    action: str
+    link: str | None = None  # only ever one of the lessons we offered the model
+    link_label: str | None = None
+
+
+class CoachPlanOut(BaseModel):
+    summary: str
+    goals: list[CoachGoal]
+    disclaimer: str = "Suggestions from the AI coach, based on your own progress. Not a grade."
+
+
+class InterviewTurn(BaseModel):
+    role: Literal["interviewer", "student"]
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class InterviewIn(BaseModel):
+    career_slug: Annotated[str, StringConstraints(min_length=1, max_length=120)]
+    turns: list[InterviewTurn] = Field(default_factory=list, max_length=12)
+    finish: bool = False
+
+
+class InterviewFeedback(BaseModel):
+    overall: str
+    strengths: list[str]
+    improvements: list[str]
+    tips: list[str]
+    disclaimer: str = "Practice feedback from the AI. It is never stored and is not a score."
+
+
+class InterviewOut(BaseModel):
+    career_title: str
+    question: str | None = None
+    feedback: InterviewFeedback | None = None
+    questions_left: int

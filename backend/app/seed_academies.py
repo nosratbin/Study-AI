@@ -94,12 +94,12 @@ def seed_academies(db: Session) -> dict[str, int]:
 
 def sync_plan_features(db: Session) -> None:
     """Switch on the plan features that have shipped. Only these keys change, so an admin's other plan edits survive."""
-    shipped = {"Personalised learning analytics", "Advanced assessments", "Priority Project Lab reviews"}
-    for plan in db.scalars(select(SubscriptionPlan).where(SubscriptionPlan.slug.in_(["plus", "pro"]))):
-        flags = {k: True for k in ("advanced_assessments", "learning_analytics", "priority_reviews") if k not in (plan.limits or {})}
+    shipped = {"Personalised learning analytics", "Advanced assessments", "Priority Project Lab reviews",
+               "AI learning coach", "AI mock interviews", "Detailed project feedback", "Learning academies"}
+    flags_for = {"plus": ("advanced_assessments", "learning_analytics", "priority_reviews"),
+                 "pro": ("advanced_assessments", "learning_analytics", "priority_reviews", "ai_coach", "mock_interviews", "detailed_feedback")}
+    for plan in db.scalars(select(SubscriptionPlan).where(SubscriptionPlan.slug.in_(list(flags_for)))):
+        flags = {k: True for k in flags_for[plan.slug] if k not in (plan.limits or {})}
         if flags:
             plan.limits = {**(plan.limits or {}), **flags}
-        if plan.slug == "plus":
-            plan.features = [{**f, "soon": False} if f.get("label") in shipped else f for f in plan.features or []]
-        if plan.slug == "pro":
-            plan.features = [{**f, "soon": False} if f.get("label") == "Learning academies" else f for f in plan.features or []]
+        plan.features = [{**f, "soon": False} if f.get("label") in shipped else f for f in plan.features or []]

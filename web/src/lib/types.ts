@@ -481,6 +481,8 @@ export interface AIFeedback {
   improvements: string[];
   next_steps: string[];
   disclaimer: string;
+  detailed: boolean;
+  criteria: { criterion: string; comment: string }[];
 }
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; tone: "brand" | "success" | "neutral" }> = {
@@ -1612,4 +1614,24 @@ export interface LearningAnalytics {
   focus: string[];
   scores: { title: string; percent: number; completed_at: string }[];
   courses: { slug: string; title: string; lessons_done: number; lessons_total: number; percent: number }[];
+}
+
+// ---------- Student Pro: AI coach and mock interviews ----------
+
+export interface CoachPlan {
+  summary: string;
+  goals: { title: string; why: string; action: string; link: string | null; link_label: string | null }[];
+  disclaimer: string;
+}
+
+export interface InterviewTurn {
+  role: "interviewer" | "student";
+  content: string;
+}
+
+export interface InterviewReply {
+  career_title: string;
+  question: string | null;
+  feedback: { overall: string; strengths: string[]; improvements: string[]; tips: string[]; disclaimer: string } | null;
+  questions_left: number;
 }

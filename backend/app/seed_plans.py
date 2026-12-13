@@ -32,9 +32,9 @@ PLANS = [
     {
         "slug": "pro", "name": "Student Pro", "tagline": "The full AI learning coach for serious builders.",
         "price_monthly": 399, "price_yearly": 3990, "limits": {"ai_messages_per_day": 200, "advanced_assessments": True, "learning_analytics": True,
-                   "priority_reviews": True},
-        "features": [f("Everything in Plus"), f("AI Tutor: 200 messages a day"), f("AI learning coach", True),
-                     f("AI mock interviews", True), f("Learning academies"), f("Detailed project feedback", True)],
+                   "priority_reviews": True, "ai_coach": True, "mock_interviews": True, "detailed_feedback": True},
+        "features": [f("Everything in Plus"), f("AI Tutor: 200 messages a day"), f("AI learning coach"),
+                     f("AI mock interviews"), f("Learning academies"), f("Detailed project feedback")],
     },
     {
         "slug": "institution", "name": "Institution", "tagline": "For schools, colleges and universities.",

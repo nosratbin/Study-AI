@@ -13,7 +13,8 @@ This file lists what the original spec asks for that isn't built yet, plus follo
 | 3. Institutional business | Institution registration and verification, licences (seats, term, payment, renewal, invoices), join codes and invites with consent, institution portal (students, CSV, assignments, analytics), partners and partner-sponsored scholarships |
 | 4. Business intelligence | 6-month forecast, subscription movement and retention, AI usage cost by plan, rule-based checks, AI-written business reviews, monthly and quarterly performance reports |
 | 5. Course monetization | UNESCO levels on every course; one-off products and entitlements; 5 learning academies (3 open), each with a capstone, final exam and certificate (included in Pro or ৳999 once); verified certificates (৳299); paid project evaluations (৳199); advanced assessment tier for Plus; admin Products and Exam review pages |
-| Student Plus | Learning analytics page, priority Project Lab reviews, 3 advanced practice tests; Plus has no "coming soon" features left |
+| Student Plus | Learning analytics page, priority Project Lab reviews, 3 advanced practice tests |
+| Student Pro | AI learning coach, AI mock interviews, detailed AI project feedback |
 
 ## Not built yet
 
@@ -28,15 +29,9 @@ This file lists what the original spec asks for that isn't built yet, plus follo
 5. **Corporate sponsorships**: partners exist and can fund scholarships, but there is no sponsor-facing report or sponsored cohort programme.
 6. **Custom institutional programmes**: institutions can assign existing courses but can't get a custom learning programme.
 
-### Plan features still marked "coming soon"
+### Plan features
 
-| Plan | Feature | Needs |
-|---|---|---|
-| Student Pro | AI learning coach | Coach mode for the AI Tutor |
-| Student Pro | AI mock interviews | Interview flow on top of `llm.py` |
-| Student Pro | Detailed project feedback | Longer AI or teacher feedback for Pro |
-
-Flip `soon` in `backend/app/seed_plans.py` and re-run it against the live database when each one ships.
+Every plan feature has shipped; none is marked "coming soon".
 
 ### Payments
 

@@ -200,7 +200,9 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
 
       {ai && (
         <Card className="space-y-4 p-5 sm:p-6" as="section">
-          <h2 className="flex items-center gap-2 font-semibold"><Sparkles className="size-4 text-brand-500" aria-hidden /> AI suggestions</h2>
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Sparkles className="size-4 text-brand-500" aria-hidden /> AI suggestions {ai.detailed && <Badge tone="brand">Detailed · Pro</Badge>}
+          </h2>
           {([["What works", ai.strengths], ["What to improve", ai.improvements], ["Try next", ai.next_steps]] as const).map(([h, items]) =>
             items.length ? (
               <div key={h}>
@@ -208,6 +210,19 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
                 <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
               </div>
             ) : null,
+          )}
+          {ai.criteria.length > 0 && (
+            <div>
+              <p className="text-sm font-medium">By rubric criterion</p>
+              <dl className="mt-1 divide-y divide-line text-sm">
+                {ai.criteria.map((c) => (
+                  <div key={c.criterion} className="py-2">
+                    <dt className="font-medium">{c.criterion}</dt>
+                    <dd className="text-muted">{c.comment}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
           <p className="text-xs text-muted">{ai.disclaimer}</p>
         </Card>

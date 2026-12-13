@@ -115,10 +115,17 @@ class ReviewIn(BaseModel):
     score: int | None = Field(default=None, ge=0, le=100)
 
 
+class CriterionComment(BaseModel):
+    criterion: str
+    comment: str
+
+
 class AIFeedbackOut(BaseModel):
     strengths: list[str]
     improvements: list[str]
     next_steps: list[str]
+    detailed: bool = False  # Student Pro: more points and a comment per rubric criterion
+    criteria: list[CriterionComment] = []
     disclaimer: str = "AI suggestions to help you improve. This is not a grade; teachers review submitted projects."
 
 

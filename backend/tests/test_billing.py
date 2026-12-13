@@ -48,7 +48,7 @@ def test_public_plans_list_hides_inactive_and_private(client, db_session, plans)
     assert slugs == ["free", "plus", "pro", "institution"]
     plus = r.json()[1]
     assert plus["price_monthly"] == 199 and plus["price_yearly"] == 1990 and plus["highlight"]
-    assert any(f["soon"] for f in r.json()[2]["features"])  # Pro: unshipped features are flagged, not sold
+    assert not any(f["soon"] for p in r.json() for f in p["features"])  # every plan feature has shipped
 
     headers = staff(db_session)
     pro_id = next(p["id"] for p in r.json() if p["slug"] == "pro")
