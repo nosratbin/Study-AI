@@ -43,6 +43,7 @@ function Queue() {
                   <p className="flex flex-wrap items-center gap-2 font-semibold">
                     {p.title}
                     {p.paid_evaluation && <Badge tone="brand">Paid evaluation · score required</Badge>}
+                    {!p.paid_evaluation && p.priority_review && <Badge>Priority review (Plus/Pro)</Badge>}
                   </p>
                   <p className="text-sm text-muted">
                     {p.owner_name} · {p.challenge ? p.challenge.title : "Own idea"} · submitted {p.submitted_at ? formatDay(p.submitted_at) : "—"}

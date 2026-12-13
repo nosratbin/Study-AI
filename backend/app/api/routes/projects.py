@@ -25,7 +25,7 @@ from app.schemas.growth import (
     ProjectUpdate,
     ReviewIn,
 )
-from app.services import commerce
+from app.services import billing, commerce
 from app.services.guest import audience
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 from app.services.notify import notify
@@ -92,8 +92,10 @@ def challenge(slug: str, user: StudentUser, db: DbSession):
 def review_queue(staff: VerifiedTeacherUser, db: DbSession):
     rows = db.scalars(select(Project).join(User, User.id == Project.user_id)
                       .where(Project.status == ProjectStatus.submitted, audience(staff)).order_by(Project.submitted_at)).all()
-    out = [project_out(db, p, with_owner=True) for p in rows]
-    return sorted(out, key=lambda p: not p.paid_evaluation)  # paid evaluations first, each group oldest first
+    plus = {uid for uid in {p.user_id for p in rows} if billing.plan_allows(db, db.get(User, uid), "priority_reviews")}
+    out = [project_out(db, p, with_owner=True).model_copy(update={"priority_review": p.user_id in plus}) for p in rows]
+    # Paid evaluations first, then Student Plus/Pro projects, then the rest; each group oldest first.
+    return sorted(out, key=lambda p: (not p.paid_evaluation, not p.priority_review))
 
 
 @router.post("/{project_id}/review", response_model=ProjectOut)

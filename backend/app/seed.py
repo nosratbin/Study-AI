@@ -24,6 +24,7 @@ from app.db.session import SessionLocal
 from app.schemas.auth import DEMO_EMAIL_DOMAIN
 from app.models import Course, EducationLevel, Lesson, Role, StudentProfile, TeacherProfile, User
 from app.seed_academies import seed_academies
+from app.seed_advanced import seed_advanced
 from app.seed_exams import seed_exams
 from app.seed_assessments import seed_assessments
 from app.seed_careers import seed_careers
@@ -160,6 +161,7 @@ def main() -> None:
         print(f"subscription plans created: {seed_plans(db)}")
         print(f"academies and products: {seed_academies(db)}")
         print(f"final exam drafts created: {seed_exams(db)}")
+        print(f"advanced practice tests created: {seed_advanced(db)}")
         if args.demo_users:
             seed_demo_users(db)
 

@@ -473,6 +473,7 @@ export interface Project {
   owner_name: string | null;
   /** A paid evaluation is waiting: review it first and give a rubric score. */
   paid_evaluation: boolean;
+  priority_review: boolean;
 }
 
 export interface AIFeedback {
@@ -1594,4 +1595,21 @@ export interface AdminExam {
   pass_percent: number | null;
   max_attempts: number | null;
   questions: AdminQuestion[];
+}
+
+// ---------- Student Plus: learning analytics ----------
+
+export interface WeekActivity {
+  week_start: string;
+  lessons_completed: number;
+  assessments_taken: number;
+  ai_messages: number;
+}
+
+export interface LearningAnalytics {
+  weeks: WeekActivity[];
+  topics: { topic: string; correct: number; total: number; percent: number }[];
+  focus: string[];
+  scores: { title: string; percent: number; completed_at: string }[];
+  courses: { slug: string; title: string; lessons_done: number; lessons_total: number; percent: number }[];
 }

@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
   Award,
+  BarChart3,
   BadgeCheck,
   Bell,
   Bot,
@@ -80,6 +81,7 @@ const NAV: NavItem[] = [
   { href: "/planner", label: "Study Planner", icon: CalendarDays, available: true, roles: ["student"] },
   { href: "/mindcare", label: "MindCare", icon: HeartHandshake, available: true, roles: ["student"] },
   { href: "/passport", label: "Skill Passport", icon: Medal, available: true, roles: ["student"] },
+  { href: "/analytics", label: "Learning analytics", icon: BarChart3, available: true, roles: ["student"] },
   { href: "/billing", label: "Plans & billing", icon: CreditCard, available: true, roles: ["student"] },
   { href: "/institution", label: "Institution", icon: School, available: true, roles: ["student", "teacher"] },
   { href: "/notifications", label: "Notifications", icon: Bell, available: true },

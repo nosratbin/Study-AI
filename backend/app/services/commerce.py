@@ -74,8 +74,7 @@ def can_take_advanced(db: Session, user: User) -> bool:
     """Advanced assessments: plans whose limits say so (Student Plus and Pro). Staff can always preview them."""
     if user.role != Role.student:
         return True
-    plan = billing.effective_plan(db, user)
-    return bool(plan and (plan.limits or {}).get("advanced_assessments"))
+    return billing.plan_allows(db, user, "advanced_assessments")
 
 
 # ---------- academies ----------

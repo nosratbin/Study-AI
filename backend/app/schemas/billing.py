@@ -22,6 +22,8 @@ class PlanFeature(BaseModel):
 class PlanLimits(BaseModel):
     ai_messages_per_day: Annotated[int, Field(ge=1, le=10_000)] | None = None
     advanced_assessments: bool | None = None  # phase 5: the advanced assessment tier
+    learning_analytics: bool | None = None  # the student analytics page
+    priority_reviews: bool | None = None  # Project Lab reviews before free students' projects
 
 
 class PlanOut(BaseModel):

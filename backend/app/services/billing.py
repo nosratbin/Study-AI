@@ -98,6 +98,12 @@ def effective_plan(db: Session, user: User) -> SubscriptionPlan | None:
     return plan_by_slug(db, FREE_SLUG)
 
 
+def plan_allows(db: Session, user: User, flag: str) -> bool:
+    """A yes/no plan feature kept in `limits` (advanced_assessments, learning_analytics, priority_reviews)."""
+    plan = effective_plan(db, user)
+    return bool(plan and (plan.limits or {}).get(flag))
+
+
 def ai_daily_limit(db: Session, user: User) -> int:
     """AI Tutor messages a day: the plan's limit, never above the global AI_MESSAGES_PER_DAY cap. Staff use the cap."""
     s = get_settings()

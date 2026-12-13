@@ -256,9 +256,9 @@ def test_dashboard_and_passport_code_never_touch_mindcare():
 
     from app.api.routes import admin_users, careers, notifications, teacher
     from app.services import careers as careers_service
-    from app.services import dashboard, notify, passport, roadmap, staff_dashboard
+    from app.services import analytics, dashboard, notify, passport, roadmap, staff_dashboard
 
-    for mod in (dashboard, passport, roadmap, staff_dashboard, notify, careers_service, teacher, admin_users, careers, notifications):
+    for mod in (analytics, dashboard, passport, roadmap, staff_dashboard, notify, careers_service, teacher, admin_users, careers, notifications):
         src = inspect.getsource(mod)
         for name in ("MoodCheckin", "mood_checkins", "SupportRequest", "support_requests"):
             assert name not in src, f"{mod.__name__} references {name}"

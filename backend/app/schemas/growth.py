@@ -107,6 +107,7 @@ class ProjectOut(BaseModel):
     updated_at: datetime
     owner_name: str | None = None  # only on the teacher review queue
     paid_evaluation: bool = False  # a paid evaluation is waiting: review it first and give a rubric score
+    priority_review: bool = False  # in the review queue: the owner's plan includes priority reviews
 
 
 class ReviewIn(BaseModel):

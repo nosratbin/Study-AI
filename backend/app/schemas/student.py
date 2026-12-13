@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -106,6 +106,43 @@ class DashboardStats(BaseModel):
     latest_score_percent: int | None
     saved_opportunities: int
     unread_notifications: int
+
+
+class WeekActivity(BaseModel):
+    week_start: date  # Monday, Dhaka time
+    lessons_completed: int = 0
+    assessments_taken: int = 0
+    ai_messages: int = 0
+
+
+class TopicRow(BaseModel):
+    topic: str
+    correct: int
+    total: int
+    percent: int
+
+
+class ScorePoint(BaseModel):
+    title: str
+    percent: int
+    completed_at: datetime
+
+
+class CourseProgressRow(BaseModel):
+    slug: str
+    title: str
+    lessons_done: int
+    lessons_total: int
+    percent: int
+
+
+class AnalyticsOut(BaseModel):
+    """Student Plus/Pro learning analytics. Topics are weakest first; `focus` names up to 3 to work on next."""
+    weeks: list[WeekActivity]
+    topics: list[TopicRow]
+    focus: list[str]
+    scores: list[ScorePoint]  # the last 10 results, oldest first
+    courses: list[CourseProgressRow]
 
 
 class DashboardOut(BaseModel):

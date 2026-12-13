@@ -5,7 +5,9 @@ from fastapi import APIRouter
 from app.core.deps import DbSession, StudentUser
 from app.core.errors import ApiError
 from app.models import StudentProfile, User
-from app.schemas.student import CURRENT_YEAR, DashboardOut, OnboardingIn, ProfileOut, ProfileUpdateIn
+from app.schemas.student import CURRENT_YEAR, AnalyticsOut, DashboardOut, OnboardingIn, ProfileOut, ProfileUpdateIn
+from app.services import billing
+from app.services.analytics import build_analytics
 from app.services.dashboard import build_dashboard
 
 router = APIRouter(prefix="/students", tags=["students"])
@@ -89,3 +91,10 @@ def dashboard(user: StudentUser, db: DbSession):
     if not user.student_profile or not user.student_profile.onboarding_completed:
         raise ApiError(409, "onboarding_required", "Finish setting up your profile first.")
     return build_dashboard(db, user)
+
+
+@router.get("/analytics", response_model=AnalyticsOut)
+def analytics(user: StudentUser, db: DbSession):
+    if not billing.plan_allows(db, user, "learning_analytics"):
+        raise ApiError(403, "plan_required", "Learning analytics come with Student Plus or Pro.")
+    return build_analytics(db, user)
