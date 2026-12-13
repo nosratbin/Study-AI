@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     # Competition guest mode: one-click Student / Teacher / Admin sign-in (services/guest.py).
     guest_access_enabled: bool = True
     guest_student_hours: int = 24
+    guest_ai_messages_per_day: int = 15  # one click makes a guest, so a script could otherwise drain the shared free AI quotas
 
     # Fernet key for sensitive student text at rest (MindCare journal notes, support requests).
     # Required in production. Changing it makes existing journal notes unreadable.

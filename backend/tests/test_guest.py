@@ -26,6 +26,7 @@ def test_guest_student_is_throwaway_and_can_use_the_app(client, db_session):
     assert u1["id"] != u2["id"] and u1["is_guest"] and u1["role"] == "student"
     me = client.get("/api/auth/me", headers=h1).json()
     assert me["is_guest"] and me["onboarding_completed"]
+    assert client.get("/api/ai/status", headers=h1).json()["daily_limit"] == 15  # small AI allowance for one-click accounts
     # Students can write (progress, notes...) on their own throwaway account.
     course = client.get("/api/courses?level=school", headers=h1).json()[0]
     lesson = client.get(f"/api/courses/{course['slug']}", headers=h1).json()["lessons"][0]

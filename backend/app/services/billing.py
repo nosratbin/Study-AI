@@ -100,7 +100,10 @@ def effective_plan(db: Session, user: User) -> SubscriptionPlan | None:
 
 def ai_daily_limit(db: Session, user: User) -> int:
     """AI Tutor messages a day: the plan's limit, never above the global AI_MESSAGES_PER_DAY cap. Staff use the cap."""
-    cap = get_settings().ai_messages_per_day
+    s = get_settings()
+    cap = s.ai_messages_per_day
+    if user.is_guest:
+        return min(cap, s.guest_ai_messages_per_day)
     if user.role != Role.student:
         return cap
     plan = effective_plan(db, user)
