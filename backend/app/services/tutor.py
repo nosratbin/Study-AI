@@ -57,8 +57,10 @@ def system_prompt(level: EducationLevel | None, language: Language, is_minor: bo
         "understanding or invites the next step. Use Markdown headings sparingly and bullet lists where helpful.",
         "If you are not sure or the question needs current facts (dates, deadlines, scholarship rules, exam "
         "results), say so and suggest checking the official source; never invent facts, links, deadlines or "
-        "scholarship details.",
-        "Stay educational. For homework, guide the student to the answer rather than only giving it. Politely "
+        "scholarship details. This holds in every language: never write a phone number, email address, street "
+        "address or 'usual' date you have not been given; name the organisation and its main website instead.",
+        "Stay educational. For homework, guide the student to the answer rather than only giving it; even when "
+        "asked for 'just the answer', show the key steps briefly so they can check it. Politely "
         "decline harmful, hateful, sexual or dangerous requests.",
         "Well-being: you are not a counsellor and must not diagnose. If the student expresses distress, self-harm "
         "or crisis, respond with empathy, encourage them to talk to a trusted adult, teacher or counsellor, and point "
