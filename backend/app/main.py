@@ -1,3 +1,4 @@
+import asyncio
 import os
 
 import sentry_sdk
@@ -55,12 +56,26 @@ def init_sentry(s: Settings) -> None:
     )
 
 
+class App(FastAPI):
+    # Vercel freezes the function as soon as it returns, which kills Sentry's background sender before it sends.
+    # Flushing here runs after the response is sent and after Sentry's outermost wrapper has captured any error; with
+    # nothing queued (most requests) it returns at once.
+    flush_sentry = False
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            if self.flush_sentry and scope["type"] == "http":
+                await asyncio.to_thread(sentry_sdk.flush, 2)
+
+
 def create_app() -> FastAPI:
     s = get_settings()
     configure_logging("WARNING" if s.environment == "test" else "INFO")
     if s.sentry_dsn and s.environment != "test":
         init_sentry(s)
-    app = FastAPI(
+    app = App(
         title=s.app_name,
         version="0.1.0",
         description="IccheGhuri — national AI education & student development platform (MVP).",
@@ -76,6 +91,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Client-Type", "X-Request-ID"],
     )
+    app.flush_sentry = bool(os.environ.get("VERCEL") and s.sentry_dsn and s.environment != "test")
     if os.environ.get("VERCEL"):
         # Vercel imports app.main:app directly (no app.serve), and its edge sets X-Forwarded-For; the rate limiter needs the real IP.
         app.add_middleware(ProxyHeadersMiddleware, trusted_hosts="*")

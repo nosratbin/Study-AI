@@ -27,3 +27,23 @@ def test_sentry_samples_a_tenth_of_traces_in_production():
     finally:
         sentry_sdk.get_client().close()
         sentry_sdk.init()
+
+
+def test_on_vercel_sentry_is_flushed_after_each_request_and_after_errors(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    flushed = []
+    monkeypatch.setattr(sentry_sdk, "flush", lambda timeout=None: flushed.append(timeout))
+    app = create_app()
+    app.flush_sentry = True
+
+    @app.get("/api/__boom")
+    def boom():
+        raise RuntimeError("boom")
+
+    client = TestClient(app, raise_server_exceptions=False)
+    assert client.get("/api/meta/districts").status_code == 200
+    assert client.get("/api/__boom").status_code == 500
+    assert flushed == [2, 2]
