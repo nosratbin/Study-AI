@@ -30,31 +30,36 @@ from app.api.routes import (
     students,
     teacher,
 )
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.logging import configure_logging, install_request_logging
+
+
+def init_sentry(s: Settings) -> None:
+    """Kept out of create_app so tests run it: an unknown option only fails here, at startup."""
+    sentry_sdk.init(
+        dsn=s.sentry_dsn,
+        environment=s.environment,
+        release=os.environ.get("VERCEL_GIT_COMMIT_SHA") or None,
+        traces_sample_rate=0.1 if s.environment == "production" else 1.0,
+        # Students include minors and MindCare notes are sealed: keep request bodies, cookies, locals, SQL params,
+        # identity and AI prompts/replies out of Sentry. Stack traces, routes and timings are enough to debug.
+        max_request_body_size="never",
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "stack_frame_variables": False,
+            "database_query_data": False,
+            "gen_ai": {"inputs": False, "outputs": False},
+        },
+    )
 
 
 def create_app() -> FastAPI:
     s = get_settings()
     configure_logging("WARNING" if s.environment == "test" else "INFO")
     if s.sentry_dsn and s.environment != "test":
-        sentry_sdk.init(
-            dsn=s.sentry_dsn,
-            environment=s.environment,
-            release=os.environ.get("VERCEL_GIT_COMMIT_SHA") or None,
-            traces_sample_rate=0.1 if s.environment == "production" else 1.0,
-            # Students include minors and MindCare notes are sealed: keep request bodies, cookies, locals, SQL params,
-            # identity and AI prompts/replies out of Sentry. Stack traces, routes and timings are enough to debug.
-            max_request_body_size="never",
-            data_collection={
-                "user_info": False,
-                "cookies": {"mode": "off"},
-                "stack_frame_variables": False,
-                "database_query_data": False,
-                "gen_ai": {"inputs": False, "outputs": False},
-            },
-        )
+        init_sentry(s)
     app = FastAPI(
         title=s.app_name,
         version="0.1.0",
