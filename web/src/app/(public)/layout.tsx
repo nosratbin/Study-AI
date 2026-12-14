@@ -14,6 +14,7 @@ const PLATFORM = [
 const PROJECT = [
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
+  { href: "/responsible-ai", label: "Responsible AI" },
   { href: "/privacy", label: "Privacy policy" },
   { href: "/terms", label: "Terms of service" },
 ];
