@@ -5,7 +5,9 @@
 
 import clsx from "clsx";
 import { Loader2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+
+import { DROP_CLASS, dropSide, type DropSide } from "@/lib/drop-side";
 
 export type ComboOption = { value: string; hint?: ReactNode };
 
@@ -59,6 +61,14 @@ export function Combobox({ id, value, onChange, search, minChars = 2, placeholde
 
   const shown = searching ? options : [];
   const expanded = open && shown.length > 0;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [side, setSide] = useState<DropSide>("bottom");
+
+  // Flip upward when the list would be cut off below (a field low in a scrolling dialog on a phone).
+  useLayoutEffect(() => {
+    if (expanded && inputRef.current && listRef.current) setSide(dropSide(inputRef.current, listRef.current.offsetHeight));
+  }, [expanded, shown.length]);
 
   function choose(option: ComboOption) {
     onChange(option.value);
@@ -88,6 +98,7 @@ export function Combobox({ id, value, onChange, search, minChars = 2, placeholde
   return (
     <div className={clsx("relative", className)}>
       <input
+        ref={inputRef}
         id={id}
         role="combobox"
         aria-autocomplete="list"
@@ -123,12 +134,13 @@ export function Combobox({ id, value, onChange, search, minChars = 2, placeholde
         <Loader2 aria-hidden className="pointer-events-none absolute right-3.5 top-3.5 size-4 animate-spin text-muted motion-reduce:animate-none" />
       )}
       <ul
+        ref={listRef}
         id={listId}
         role="listbox"
         hidden={!expanded}
         // Keep focus in the input while clicking an option, so blur doesn't close the list first.
         onMouseDown={(e) => e.preventDefault()}
-        className="absolute inset-x-0 top-full z-30 mt-1.5 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-line bg-card p-1 shadow-card"
+        className={clsx("absolute inset-x-0 z-30 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-line bg-card p-1 shadow-card", DROP_CLASS[side])}
       >
         {shown.map((o, i) => (
           <li
