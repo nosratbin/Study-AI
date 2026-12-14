@@ -1,3 +1,5 @@
+from functools import cache
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -13,6 +15,26 @@ from app.services import edu_directory
 router = APIRouter(tags=["public"])
 
 
+@cache
+def _migration_head() -> str | None:
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config()
+    cfg.set_main_option("script_location", str(Path(__file__).resolve().parents[3] / "alembic"))
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
+def _migrations(db) -> str:
+    """Deploys never migrate, so a release that needs a new table says so here instead of failing on first use."""
+    try:
+        applied = db.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    except Exception:
+        db.rollback()
+        return "untracked"  # schema built without Alembic (tests)
+    return "current" if applied == _migration_head() else "pending"
+
+
 @router.get("/health")
 def health(db: DbSession):
     s = get_settings()
@@ -21,9 +43,11 @@ def health(db: DbSession):
         db_ok = True
     except Exception:
         db_ok = False
+    migrations = _migrations(db) if db_ok else "unknown"
     return {
-        "status": "ok" if db_ok else "degraded",
+        "status": "ok" if db_ok and migrations != "pending" else "degraded",
         "database": "ok" if db_ok else "unreachable",
+        "migrations": migrations,
         "database_engine": db.get_bind().dialect.name,
         "integrations": {"google_signin": s.firebase_enabled, "gemini": s.ai_enabled, "groq": bool(s.groq_api_key), "zai": bool(s.zai_api_key), "google_workspace": s.google_enabled, "email": s.email_enabled,
                          "sentry": bool(s.sentry_dsn), "payments": s.payment_provider if s.payments_enabled else False, "payments_test_mode": s.payments_test_mode},
