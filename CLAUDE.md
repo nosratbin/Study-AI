@@ -16,6 +16,7 @@ Backend (run from `backend/`, venv at `backend/.venv`):
 DATABASE_URL="postgresql://u:p@h/x" .venv/Scripts/alembic upgrade head --sql   # check Postgres DDL offline
 .venv/Scripts/python -m app.seed [--demo-users]                  # demo courses, assessments / accounts
 .venv/Scripts/python -m app.services.rag                         # embed lessons into knowledge_chunks (needs GEMINI_API_KEY)
+.venv/Scripts/python -m app.evals.tutor                          # tutor eval (EN/BN quality + safety) -> docs/evals/, uses live AI quotas
 ```
 
 Web (run from `web/`, pnpm):
