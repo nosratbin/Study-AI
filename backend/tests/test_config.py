@@ -29,3 +29,15 @@ def test_good_production_settings_start():
 def test_unsafe_production_settings_refuse_to_start(change, message):
     with pytest.raises(RuntimeError, match=message):
         Settings(**{**GOOD, **change}).validate_runtime()
+
+
+def test_guest_access_is_off_in_production_unless_switched_on():
+    s = Settings(_env_file=None, **GOOD)  # not the developer's .env.local
+    s.validate_runtime()
+    assert s.guest_access_enabled is False
+    on = Settings(_env_file=None, **GOOD, guest_access_enabled=True)
+    on.validate_runtime()
+    assert on.guest_access_enabled is True
+    dev = Settings(_env_file=None, environment="development")
+    dev.validate_runtime()
+    assert dev.guest_access_enabled is True

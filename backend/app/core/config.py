@@ -88,8 +88,9 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_code_minutes: int = 15
     email_resend_seconds: int = 60
-    # Competition guest mode: one-click Student / Teacher / Admin sign-in (services/guest.py).
-    guest_access_enabled: bool = True
+    # Competition guest mode: one-click Student / Teacher / Admin sign-in (services/guest.py). Unset = on everywhere
+    # except production; set GUEST_ACCESS_ENABLED=true in production only while judges need it.
+    guest_access_enabled: bool | None = None
     guest_student_hours: int = 24
     guest_ai_messages_per_day: int = 15  # one click makes a guest, so a script could otherwise drain the shared free AI quotas
 
@@ -151,6 +152,8 @@ class Settings(BaseSettings):
         return bool(self.firebase_project_id)
 
     def validate_runtime(self) -> None:
+        if self.guest_access_enabled is None:
+            self.guest_access_enabled = self.environment != "production"
         if self.environment == "production":
             if len(self.jwt_secret) < 32:
                 raise RuntimeError("JWT_SECRET must be set (>=32 chars) in production")

@@ -50,7 +50,7 @@ def health(db: DbSession):
         "migrations": migrations,
         "database_engine": db.get_bind().dialect.name,
         "integrations": {"google_signin": s.firebase_enabled, "gemini": s.ai_enabled, "groq": bool(s.groq_api_key), "zai": bool(s.zai_api_key), "google_workspace": s.google_enabled, "email": s.email_enabled,
-                         "sentry": bool(s.sentry_dsn), "payments": s.payment_provider if s.payments_enabled else False, "payments_test_mode": s.payments_test_mode},
+                         "sentry": bool(s.sentry_dsn), "guest_access": s.guest_access_enabled, "payments": s.payment_provider if s.payments_enabled else False, "payments_test_mode": s.payments_test_mode},
     }
 
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GraduationCap, Presentation, ShieldCheck, type LucideIcon } from "lucide-react";
 import { Alert } from "@/components/ui";
-import { ApiError } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
 import type { Role } from "@/lib/types";
 
@@ -14,12 +14,20 @@ const ROLES: { role: Role; label: string; hint: string; icon: LucideIcon }[] = [
   { role: "admin", label: "Admin", hint: "Read-only, sample data", icon: ShieldCheck },
 ];
 
-/** One-click guest visits for judges and visitors. The backend keeps guests apart from real users. */
+/** One-click guest visits for judges and visitors. The backend keeps guests apart from real users. Hidden unless the API
+ *  has guest access on (off by default in production). */
 export function GuestAccess() {
   const { loginAsGuest } = useAuth();
   const router = useRouter();
   const [busy, setBusy] = useState<Role | null>(null);
   const [error, setError] = useState("");
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    api<{ integrations: { guest_access?: boolean } }>("/health")
+      .then((h) => setEnabled(h.integrations.guest_access === true))
+      .catch(() => setEnabled(false));
+  }, []);
 
   async function enter(role: Role) {
     setError("");
@@ -31,6 +39,8 @@ export function GuestAccess() {
       setBusy(null);
     }
   }
+
+  if (!enabled) return null;
 
   return (
     <section aria-labelledby="guest-heading" className="mt-6 border-t border-line pt-5">
