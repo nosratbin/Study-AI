@@ -1,6 +1,6 @@
 // Deploys don't copy env vars: every variable the web code reads must be listed in web/.env.example, so the person
 // deploying sees it. NODE_ENV and CI are set by the tooling.
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -20,5 +20,13 @@ describe("web/.env.example", () => {
     const listed = new Set([...readFileSync(join(WEB, ".env.example"), "utf8").matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
     const missing = [...used].filter((name) => !TOOLING.has(name) && !listed.has(name)).sort();
     expect(missing, "Add these to web/.env.example (and to Vercel, see docs/DEPLOYMENT.md)").toEqual([]);
+  });
+
+  // Local config must not lag the example; absent in CI.
+  it.skipIf(!existsSync(join(WEB, ".env.local")))("has every name in web/.env.local too", () => {
+    const names = (file: string) => new Set([...readFileSync(join(WEB, file), "utf8").matchAll(/^\s*#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
+    const local = names(".env.local");
+    const missing = [...names(".env.example")].filter((name) => !local.has(name)).sort();
+    expect(missing, "Add these to web/.env.local (empty for a secret you don't have yet)").toEqual([]);
   });
 });

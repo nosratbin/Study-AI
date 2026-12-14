@@ -3,6 +3,7 @@
 import re
 from pathlib import Path
 
+import pytest
 from sqlalchemy import text
 
 from app.api.routes.public import _migration_head
@@ -33,3 +34,14 @@ def test_health_reports_a_migration_the_live_database_is_missing(client, db_sess
     db_session.commit()
     h = client.get("/api/health").json()
     assert (h["status"], h["migrations"]) == ("ok", "current")
+
+
+def test_env_local_lists_everything_in_env_example():
+    """Local config must not lag the example: whoever adds a variable adds it to .env.local too (absent in CI)."""
+    root = Path(__file__).resolve().parents[1]
+    local = root / ".env.local"
+    if not local.exists():
+        pytest.skip("no backend/.env.local here (CI)")
+    names = lambda p: set(re.findall(r"^\s*#?\s*([A-Z][A-Z0-9_]+)=", p.read_text(encoding="utf-8"), re.M))  # noqa: E731
+    missing = sorted(names(root / ".env.example") - names(local))
+    assert not missing, f"Add these to backend/.env.local (same value as the code default, or the real secret): {missing}"
