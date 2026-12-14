@@ -39,6 +39,9 @@ class Settings(BaseSettings):
     # Firebase (Google Sign-In). Only the project id is needed to verify ID tokens.
     firebase_project_id: str = ""
 
+    # Sentry error monitoring for the API. Empty = off. Never on under tests.
+    sentry_dsn: str = ""
+
     # Rate limiting (requests per window per client IP, per route group)
     rate_limit_auth_per_minute: int = 10
 

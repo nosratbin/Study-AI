@@ -15,3 +15,4 @@ pgvector>=0.3
 cryptography>=43
 markdown>=3.7
 nh3>=0.3
+sentry-sdk>=3.1

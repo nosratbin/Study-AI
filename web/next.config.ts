@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // The browser always calls same-origin /api/*; Next proxies it to FastAPI so the
 // backend's httpOnly auth cookies are first-party.
@@ -39,4 +40,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "vocaloid",
+  project: "iccheghuri-web",
+  // Source maps upload only when the token is set (Vercel build env); never commit it.
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  widenClientFileUpload: true,
+  silent: !process.env.CI,
+});

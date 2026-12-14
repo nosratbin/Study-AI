@@ -42,6 +42,9 @@ cd backend
 | `GUEST_ACCESS_ENABLED` | `true` only while judges need one-click guest sign-in. The guest admin sees only guest data and aggregate figures |
 | `PAYMENT_PROVIDER` | `test` until SSLCommerz is approved. In test mode anyone can mark their own checkout paid, so test payments are not real revenue |
 | `NEXT_PUBLIC_FIREBASE_*` | Every one of them, from `web/.env.local`. Set them before the build, because Next.js bakes them in |
+| `SENTRY_DSN` | Backend error monitoring (Sentry project `iccheghuri-server`), from `backend/.env.local` |
+| `NEXT_PUBLIC_SENTRY_DSN` | Web error monitoring (Sentry project `iccheghuri-web`), from `web/.env.local`. Set before the build |
+| `SENTRY_AUTH_TOKEN` | Build only: uploads web source maps so production stack traces are readable. Sentry → Settings → Auth Tokens (org token). Never commit it |
 
 Startup refuses to run in production with a short `JWT_SECRET`, a SQLite database, `COOKIE_SECURE=false` or a missing or invalid `DATA_ENCRYPTION_KEY` (`tests/test_config.py`).
 
