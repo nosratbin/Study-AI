@@ -20,7 +20,7 @@ const METHODS = [
 ] as const;
 
 /**
- * The built-in test gateway. It stands in for SSLCommerz so the whole purchase flow can be tried without money:
+ * The built-in test gateway. It stands in for a real gateway so the whole purchase flow can be tried without money:
  * the student picks an outcome and the API records it exactly like a gateway confirmation.
  */
 export default function TestCheckoutPage() {

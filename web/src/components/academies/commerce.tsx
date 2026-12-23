@@ -9,7 +9,7 @@ import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { COMPETENCY_LABELS, type Competency, type ExamInfo, type ProductAccess, type Verification } from "@/lib/types";
 
-/** Start a one-off purchase and send the browser to the checkout (test gateway page or SSLCommerz). */
+/** Start a one-off purchase and send the browser to the checkout (the test gateway page). */
 export function usePurchase() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

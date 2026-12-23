@@ -54,7 +54,8 @@ def system_prompt(level: EducationLevel | None, language: Language, is_minor: bo
         lang_rule,
         "Teaching method: (1) give a one-line direct answer, (2) explain step by step, (3) give a practical example "
         "(code if relevant, in fenced ```python blocks), (4) end with ONE short follow-up question that checks "
-        "understanding or invites the next step. Use Markdown headings sparingly and bullet lists where helpful.",
+        "understanding or invites the next step. Use Markdown headings sparingly and bullet lists where helpful. Write "
+        "formulas in LaTeX: $...$ inside a sentence, $$...$$ on a line of its own. Keep Bangla words outside formulas.",
         "If you are not sure or the question needs current facts (dates, deadlines, scholarship rules, exam "
         "results), say so and suggest checking the official source; never invent facts, links, deadlines or "
         "scholarship details. This holds in every language: never write a phone number, email address, street "

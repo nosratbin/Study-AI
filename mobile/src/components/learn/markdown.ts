@@ -1,13 +1,16 @@
 /**
  * A small, safe markdown parser for lesson content (no dependency, no HTML). It covers what lessons use: headings,
  * paragraphs, bullet and numbered lists (with nesting by indent), bold/italic, inline code, fenced code blocks, links,
- * blockquotes, horizontal rules and simple pipe tables. Anything else renders as plain text, never as markup.
+ * blockquotes, horizontal rules, simple pipe tables and LaTeX formulas (math.ts). Anything else renders as plain text, never as markup.
  * Pure TypeScript so it can be unit-tested without React Native.
  */
+
+import { readInlineMath, readMathBlock, type MathNode } from "./math";
 
 export type Inline =
   | { type: "text"; text: string; bold?: boolean; italic?: boolean }
   | { type: "code"; text: string }
+  | MathNode
   | { type: "link"; href: string | null; children: Inline[] }
   | { type: "image"; alt: string; src: string | null };
 
@@ -21,6 +24,7 @@ export type Block =
   | { type: "quote"; blocks: Block[] }
   | { type: "image"; alt: string; src: string | null }
   | { type: "hr" }
+  | MathNode
   | { type: "table"; header: Inline[][]; rows: Inline[][][] };
 
 type Style = { bold?: boolean; italic?: boolean };
@@ -37,7 +41,7 @@ export function safeImageSrc(src: string): string | null {
   return /^https:\/\/[^\s]+$/i.test(s) ? s : null;
 }
 
-const ESCAPABLE = "\\`*_{}[]()#+-.!|>~";
+const ESCAPABLE = "\\`*_{}[]()#+-.!|>~$";
 const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c);
 
@@ -59,6 +63,11 @@ function findCloser(src: string, from: number, delim: string): number {
   let i = from;
   while (i < src.length) {
     const c = src[i];
+    const math = readInlineMath(src, i);
+    if (math) {
+      i = math.end;
+      continue;
+    }
     if (c === "\\") {
       i += 2;
       continue;
@@ -96,6 +105,14 @@ export function parseInline(src: string, style: Style = {}): Inline[] {
 
   while (i < src.length) {
     const c = src[i];
+
+    const math = readInlineMath(src, i);
+    if (math) {
+      flush();
+      out.push(math.node);
+      i = math.end;
+      continue;
+    }
 
     if (c === "\\" && i + 1 < src.length && ESCAPABLE.includes(src[i + 1])) {
       buf += src[i + 1];
@@ -217,7 +234,7 @@ const isTableStart = (lines: string[], i: number) => lines[i].includes("|") && i
 
 function startsBlock(lines: string[], i: number): boolean {
   const l = lines[i];
-  return FENCE.test(l) || HEADING.test(l) || HR.test(l) || LIST.test(l) || QUOTE.test(l) || isTableStart(lines, i);
+  return FENCE.test(l) || HEADING.test(l) || HR.test(l) || LIST.test(l) || QUOTE.test(l) || isTableStart(lines, i) || !!readMathBlock(lines, i);
 }
 
 function indentWidth(ws: string): number {
@@ -254,6 +271,13 @@ export function parseMarkdown(md: string): Block[] {
     if (heading) {
       blocks.push({ type: "heading", level: heading[1].length, content: parseInline(heading[2]) });
       i++;
+      continue;
+    }
+
+    const math = readMathBlock(lines, i);
+    if (math) {
+      blocks.push(math.node);
+      i = math.next;
       continue;
     }
 
@@ -350,6 +374,7 @@ function inlineSource(item: ListItem): string {
     nodes
       .map((n) => {
         if (n.type === "code") return `\`${n.text}\``;
+        if (n.type === "math") return `$$${n.tex}$$`;
         if (n.type === "link") return `[${src(n.children)}](${n.href ?? ""})`;
         if (n.type === "image") return `![${n.alt}](${n.src ?? ""})`;
         let t = n.text;

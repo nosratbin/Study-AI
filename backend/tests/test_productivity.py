@@ -28,8 +28,9 @@ def test_calendar_tasks_have_times_and_month_ranges(client, db_session):
     student(client)
     t = add(client, start_time="16:30")
     assert t["start_time"] == "16:30:00" and not t["google_synced"]
-    later = add(client, "Mock test", due_on=dhaka_today() + timedelta(days=40))
-    start, end = dhaka_today() - timedelta(days=dhaka_today().day - 1), dhaka_today() + timedelta(days=45)
+    later = add(client, "Mock test", due_on=dhaka_today() + timedelta(days=30))
+    start = dhaka_today().replace(day=1)
+    end = start + timedelta(days=62)  # the longest range the API allows
     titles = [x["title"] for x in client.get(f"/api/planner/tasks?from={start}&to={end}").json()]
     assert titles[-1] == later["title"] and t["title"] in titles
     r = client.patch(f"/api/planner/tasks/{t['id']}", json={"start_time": "09:00"})

@@ -1,10 +1,8 @@
-"""Business & Revenue module, phase 1: plans, test-gateway checkout, SSLCommerz verification, invoices, admin views."""
+"""Business & Revenue module, phase 1: plans, test-gateway checkout, invoices, admin views."""
 
-import hashlib
 from datetime import UTC, datetime, timedelta
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import urlparse
 
-import httpx
 import pytest
 
 from app.core.config import get_settings
@@ -206,119 +204,20 @@ def test_plan_limit_never_exceeds_global_cap(client, db_session, plans, monkeypa
 def test_test_gateway_refused_when_real_gateway_configured(client, db_session, plans, monkeypatch):
     student(client)
     tran = client.post("/api/subscriptions", json={"plan_slug": "plus"}).json()["tran_id"]
-    monkeypatch.setattr(get_settings(), "payment_provider", "sslcommerz")
+    monkeypatch.setattr(get_settings(), "payment_provider", "aamarpay")
     r = client.post(f"/api/payments/{tran}/test-complete", json={"outcome": "paid"})
     assert r.status_code == 400 and r.json()["error"]["code"] == "not_a_test_payment"
 
 
-# ---------- SSLCommerz ----------
-
-
-STORE_ID, STORE_PASS = "teststore", "secretpass"
-
-
-@pytest.fixture()
-def sslc(monkeypatch):
-    s = get_settings()
-    monkeypatch.setattr(s, "payment_provider", "sslcommerz")
-    monkeypatch.setattr(s, "sslcommerz_store_id", STORE_ID)
-    monkeypatch.setattr(s, "sslcommerz_store_password", STORE_PASS)
-    monkeypatch.setattr(s, "sslcommerz_sandbox", True)
-    state = {"validation": {}, "session_requests": [], "validation_requests": []}
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/gwprocess/v4/api.php":
-            form = parse_qs(request.content.decode())
-            state["session_requests"].append(form)
-            return httpx.Response(200, json={"status": "SUCCESS", "sessionkey": "SK1",
-                                             "GatewayPageURL": "https://sandbox.sslcommerz.com/EasyCheckOut/testcde"})
-        if request.url.path == "/validator/api/validationserverAPI.php":
-            state["validation_requests"].append(dict(request.url.params))
-            return httpx.Response(200, json=state["validation"])
-        return httpx.Response(404)
-
-    monkeypatch.setattr(svc, "_client", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
-    return state
-
-
-def signed(fields: dict) -> dict:
-    """Sign a callback the way SSLCommerz does (md5 over verify_key fields + md5(store password), sorted)."""
-    keys = list(fields)
-    data = {**fields, "store_passwd": hashlib.md5(STORE_PASS.encode()).hexdigest()}
-    raw = "&".join(f"{k}={data[k]}" for k in sorted(data))
-    return {**fields, "verify_key": ",".join(keys), "verify_sign": hashlib.md5(raw.encode()).hexdigest()}
-
-
-def test_sslcommerz_checkout_and_validated_success(client, db_session, plans, sslc):
+def test_checkout_is_off_until_aamarpay_is_built(client, db_session, plans, monkeypatch):
+    """Choosing the planned provider must fail closed, even with its keys filled in."""
+    for name, value in {"payment_provider": "aamarpay", "aamarpay_store_id": "store", "aamarpay_signature_key": "key"}.items():
+        monkeypatch.setattr(get_settings(), name, value)
     student(client)
-    r = client.post("/api/subscriptions", json={"plan_slug": "plus", "billing_cycle": "monthly"})
-    assert r.status_code == 201 and r.json()["provider"] == "sslcommerz"
-    assert r.json()["checkout_url"].startswith("https://sandbox.sslcommerz.com/")
-    tran = r.json()["tran_id"]
-    sent = sslc["session_requests"][0]
-    assert sent["total_amount"] == ["199.00"] and sent["currency"] == ["BDT"] and sent["tran_id"] == [tran]
-    assert sent["success_url"][0].endswith("/api/payments/sslcommerz/return?outcome=success")
-
-    sslc["validation"] = {"status": "VALID", "tran_id": tran, "amount": "199.00", "currency_type": "BDT",
-                          "bank_tran_id": "B123", "card_type": "BKASH-BKash", "risk_level": "0"}
-    post = signed({"tran_id": tran, "val_id": "V1", "amount": "199.00", "status": "VALID"})
-    client.cookies.clear()  # the gateway's POST carries no session
-    resp = client.post("/api/payments/sslcommerz/return?outcome=success", data=post, follow_redirects=False)
-    assert resp.status_code == 303 and resp.headers["location"].endswith(f"/billing?payment={tran}")
-    p = db_session.query(Payment).one()
-    assert p.status == PaymentStatus.paid and p.provider_ref == "V1" and p.method == "BKASH-BKash"
-    assert sslc["validation_requests"][0]["val_id"] == "V1"
-    assert db_session.query(Subscription).one().status == SubscriptionStatus.active
-
-
-def test_sslcommerz_amount_mismatch_is_rejected(client, db_session, plans, sslc):
-    student(client)
-    tran = client.post("/api/subscriptions", json={"plan_slug": "pro"}).json()["tran_id"]
-    sslc["validation"] = {"status": "VALID", "tran_id": tran, "amount": "10.00", "currency_type": "BDT"}
-    client.post("/api/payments/webhook", data={"tran_id": tran, "val_id": "V2"})
-    p = db_session.query(Payment).one()
-    assert p.status == PaymentStatus.failed and "did not match" in p.failure_reason
-    assert db_session.query(Subscription).count() == 0
-
-
-def test_sslcommerz_bad_signature_and_foreign_val_id(client, db_session, plans, sslc):
-    student(client)
-    tran = client.post("/api/subscriptions", json={"plan_slug": "plus"}).json()["tran_id"]
-    post = signed({"tran_id": tran, "val_id": "V3", "amount": "199.00"})
-    post["amount"] = "1.00"  # tampered after signing
-    client.post("/api/payments/sslcommerz/return?outcome=success", data=post, follow_redirects=False)
-    assert db_session.query(Payment).one().status == PaymentStatus.failed
-    assert sslc["validation_requests"] == []  # never even asked the gateway
-
-    tran2 = client.post("/api/subscriptions", json={"plan_slug": "plus"}).json()["tran_id"]
-    # A val_id that paid some other order can't unlock this one.
-    sslc["validation"] = {"status": "VALID", "tran_id": "SOMEONE-ELSE", "amount": "199.00", "currency_type": "BDT"}
-    client.post("/api/payments/webhook", data={"tran_id": tran2, "val_id": "V4"})
-    assert db_session.query(Payment).filter_by(tran_id=tran2).one().status == PaymentStatus.failed
-
-
-def test_sslcommerz_cancel_and_unknown_tran(client, db_session, plans, sslc):
-    student(client)
-    tran = client.post("/api/subscriptions", json={"plan_slug": "plus"}).json()["tran_id"]
-    client.post("/api/payments/sslcommerz/return?outcome=cancel", data={"tran_id": tran}, follow_redirects=False)
-    assert db_session.query(Payment).one().status == PaymentStatus.canceled
-    r = client.post("/api/payments/webhook", data={"tran_id": "NOPE", "val_id": "X"})
-    assert r.status_code == 200
-
-
-def test_sslcommerz_not_configured(client, db_session, plans, monkeypatch):
-    monkeypatch.setattr(get_settings(), "payment_provider", "sslcommerz")
-    monkeypatch.setattr(get_settings(), "sslcommerz_store_id", "")
-    student(client)
+    assert client.get("/api/billing/me").json()["payments_enabled"] is False
     r = client.post("/api/subscriptions", json={"plan_slug": "plus"})
     assert r.status_code == 503 and r.json()["error"]["code"] == "payments_not_configured"
-
-
-def test_verify_sign_matches_reference_algorithm():
-    post = signed({"tran_id": "IG1", "val_id": "V", "amount": "199.00", "status": "VALID"})
-    assert svc.verify_sign(post, STORE_PASS)
-    assert not svc.verify_sign(post, "wrong")
-    assert not svc.verify_sign({"tran_id": "IG1"}, STORE_PASS)
+    assert db_session.query(Payment).count() == 0
 
 
 def test_add_months_clamps_day():

@@ -2,7 +2,7 @@
  * Today's study tasks from the planner (Bangladesh calendar day), with an optimistic done/undo toggle and a quick
  * "plan this lesson for today" action. All keys live under "planner" so the weekly summary (streak) refreshes too.
  */
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api, type ApiError } from "@/lib/api";
 import { useApiQuery } from "@/lib/query";
 import type { PlannerSummary, StudyTask, TaskSuggestion, TaskStatus } from "@/lib/types";
@@ -33,9 +33,8 @@ type ToggleContext = { before?: Pick<StudyTask, "status" | "done_at"> };
  * A failure rolls back only that task, and only if no later tap has changed it since, so it can't undo another row's
  * in-flight change; `onFailed` lets the screen tell the student.
  */
-export function useToggleTask(day: string, { onAllDone, onFailed }: { onAllDone: () => void; onFailed: (task: StudyTask) => void }) {
+export function useToggleTask(key: QueryKey, { onAllDone, onFailed }: { onAllDone?: () => void; onFailed: (task: StudyTask) => void }) {
   const qc = useQueryClient();
-  const key = todayTasksKey(day);
   return useMutation<StudyTask, ApiError, ToggleVars, ToggleContext>({
     mutationKey: TOGGLE_KEY,
     mutationFn: ({ task, status }) => api<StudyTask>(`/planner/tasks/${task.id}`, { method: "PATCH", body: { status } }),
@@ -46,7 +45,7 @@ export function useToggleTask(day: string, { onAllDone, onFailed }: { onAllDone:
       if (!prev || !current) return {};
       const next = prev.map((t) => (t.id === task.id ? { ...t, status, done_at: status === "done" ? new Date().toISOString() : null } : t));
       qc.setQueryData(key, next);
-      if (status === "done" && allDone(next) && !allDone(prev)) onAllDone();
+      if (status === "done" && allDone(next) && !allDone(prev)) onAllDone?.();
       return { before: { status: current.status, done_at: current.done_at } };
     },
     onError: (_e, { task, status }, ctx) => {

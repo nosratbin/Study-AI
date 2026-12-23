@@ -1,4 +1,4 @@
-"""Business & Revenue module, phase 1: plans, checkout, payment callbacks, invoices and the admin revenue view.
+"""Business & Revenue module, phase 1: plans, checkout, invoices and the admin revenue view.
 
 Students pay; teachers and admins never do (StudentUser). Financial views never read academic data.
 """
@@ -6,11 +6,9 @@ Students pay; teachers and admins never do (StudentUser). Financial views never 
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
-from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import Response
 from sqlalchemy import func, select
 
 from app.core.config import get_settings
@@ -206,33 +204,6 @@ def get_invoice(invoice_id: uuid.UUID, user: CurrentUser, db: DbSession):
         list_amount=p.list_amount or p.amount, discount_amount=p.discount_amount, coupon_code=p.coupon.code if p.coupon else None,
         status=p.status, refunded_at=aware(p.refunded_at),
     )
-
-
-# ---------- SSLCommerz callbacks (no session: the gateway posts them; validation is server-to-server) ----------
-
-
-async def _form(request: Request) -> dict[str, str]:
-    raw = (await request.body()).decode("utf-8", "replace")
-    return dict(parse_qsl(raw, keep_blank_values=True))
-
-
-@router.post("/payments/sslcommerz/return", include_in_schema=False)
-async def sslcommerz_return(request: Request, db: DbSession, outcome: str = Query("fail", pattern="^(success|fail|cancel)$")):
-    post = await _form(request)
-    try:
-        payment = await run_in_threadpool(svc.handle_sslcommerz_post, db, post, outcome)
-    except ApiError:
-        payment = None  # gateway unreachable: the page polls, and the IPN can still confirm it
-    web = get_settings().web_app_url.rstrip("/")
-    ref = payment.tran_id if payment else post.get("tran_id", "")[:30]
-    return RedirectResponse(f"{web}/billing?payment={ref}", status_code=303)
-
-
-@router.post("/payments/webhook", include_in_schema=False)
-async def sslcommerz_ipn(request: Request, db: DbSession):
-    post = await _form(request)
-    await run_in_threadpool(svc.handle_sslcommerz_post, db, post, "ipn")
-    return {"ok": True}
 
 
 # ---------- admin ----------

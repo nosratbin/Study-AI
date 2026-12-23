@@ -329,6 +329,12 @@ def test_lesson_html_is_sanitized_for_docs():
     assert '<a href="https://example.org"' in out and "<table>" in out and "<pre><code>" in out
 
 
+def test_lesson_formulas_reach_docs_intact():
+    out = g.lesson_body_html("Rate $a_1 * b_1$ costs $5 to $10.\n\n$$\nw_{t+1} = w_t\n$$\n\n```\necho $x_1 $y_1\n```\n\nand `$z$`")
+    assert "<code>a_1 * b_1</code>" in out and "<code>w_{t+1} = w_t</code>" in out
+    assert "costs $5 to $10." in out and "echo $x_1 $y_1" in out and "<code>$z$</code>" in out
+
+
 def test_calendar_scope_is_app_created_only():
     assert CAL == "https://www.googleapis.com/auth/calendar.app.created"
 

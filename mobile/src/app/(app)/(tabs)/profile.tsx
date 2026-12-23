@@ -13,6 +13,7 @@ import { useColors } from "@/theme/colors";
 import { ErrorState, Icon, Screen } from "@/components/ui";
 import { Text, View } from "@/tw";
 import { BottomSheet, ChoiceRow } from "@/components/sheet";
+import { go } from "@/components/home/navigation";
 import { usePullRefresh } from "@/components/opportunities/hooks";
 import { useStudentProfile, useUpdateProfile } from "@/components/profile/hooks";
 import { Avatar, SettingsGroup, SettingsRow } from "@/components/profile/rows";
@@ -99,6 +100,19 @@ export default function ProfileScreen() {
         </View>
       ) : null}
 
+      {isStudent ? (
+        <>
+          <SettingsGroup title="Study">
+            <SettingsRow icon="calendar-outline" label="Study Planner" chevron onPress={() => go("/planner")} />
+            <SettingsRow icon="pulse-outline" label="Tracking board" chevron onPress={() => go("/tracking")} />
+            <SettingsRow icon="trophy-outline" label="Scoreboard" chevron onPress={() => go("/scoreboard")} />
+          </SettingsGroup>
+          <SettingsGroup title="Wellbeing" footer="Private: only you can see your check-ins.">
+            <SettingsRow icon="heart-outline" label="MindCare" chevron onPress={() => go("/mindcare")} />
+          </SettingsGroup>
+        </>
+      ) : null}
+
       <SettingsGroup title="Account" footer={p?.is_minor ? "Under-18 safeguards are active on your account." : undefined}>
         <SettingsRow icon="person-outline" label="Name" value={user.full_name} />
         <SettingsRow icon="mail-outline" label="Email" value={user.email} />
@@ -128,6 +142,12 @@ export default function ProfileScreen() {
             chevron
             onPress={p ? () => setSheet("language") : undefined}
           />
+        </SettingsGroup>
+      ) : null}
+
+      {isStudent ? (
+        <SettingsGroup title="Plan">
+          <SettingsRow icon="card-outline" label="Plans and billing" chevron onPress={() => go("/billing")} />
         </SettingsGroup>
       ) : null}
 

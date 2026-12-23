@@ -7,6 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.models import (
@@ -103,12 +104,18 @@ def test_academies_open_only_with_real_courses_and_carry_unesco_levels(client, d
     student(client)
     cards = {c["slug"]: c for c in client.get("/api/academies").json()}
     assert set(cards) == {"python", "ai-ml", "data-science", "career", "web-development"}
-    assert not cards["python"]["coming_soon"] and not cards["ai-ml"]["coming_soon"] and not cards["career"]["coming_soon"]
-    assert cards["web-development"]["coming_soon"] and cards["web-development"]["course_count"] == 0
-    assert cards["data-science"]["coming_soon"]  # none of its courses has lessons yet
+    assert not any(c["coming_soon"] for c in cards.values())
+    assert cards["web-development"]["course_count"] == 3 and cards["data-science"]["course_count"] == 5
     assert cards["ai-ml"]["competencies"] == ["understand", "apply", "create"]
     assert cards["python"]["access"]["product"]["price"] == 999 and not cards["python"]["access"]["has_access"]
 
+    # An academy whose courses have no lessons yet can't be sold.
+    academy(db_session, "web-development").course_slugs = ["robotics-iot-school"]
+    course = db_session.scalar(select(Course).where(Course.slug == "robotics-iot-school"))
+    course.lessons.clear()
+    db_session.commit()
+    cards = {c["slug"]: c for c in client.get("/api/academies").json()}
+    assert cards["web-development"]["coming_soon"]
     r = client.post("/api/purchases", json={"product_slug": "academy-web-development"})
     assert r.status_code == 409 and r.json()["error"]["code"] == "academy_coming_soon"
 
@@ -126,6 +133,13 @@ def test_final_exams_are_drafts_and_hidden_from_the_practice_list(client, db_ses
     student(client)
     titles = [a["title"] for a in client.get("/api/assessments").json()]
     assert not any("final exam" in t or "Verified exam" in t for t in titles)
+
+
+def test_every_academy_has_real_courses_a_capstone_and_an_exam(db_session, world):
+    for a in db_session.query(Academy).all():
+        assert sorted(available_slugs(db_session, a.slug)) == sorted(a.course_slugs), a.slug
+        assert db_session.query(ProjectChallenge).filter_by(slug=a.capstone_slug, is_published=True).count() == 1, a.slug
+        assert len(exam_for(db_session, academy_slug=a.slug).questions) == 10, a.slug
 
 
 # ---------- academy journey ----------

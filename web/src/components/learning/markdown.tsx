@@ -1,8 +1,15 @@
 "use client";
 
 import ReactMarkdown, { type Components } from "react-markdown";
+import rehypeKatex, { type Options as KatexOptions } from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
 import clsx from "clsx";
+import { prepareMath } from "../../lib/math";
+import "katex/dist/katex.min.css";
+
+// KaTeX's `trust` stays off, so a formula can't add links, classes or images. A broken formula shows its source.
+const katex: KatexOptions = { errorColor: "currentColor", maxSize: 20, strict: false };
 
 // Raw HTML in markdown is not rendered (react-markdown's default), so lesson content and AI replies can't inject markup.
 const components: Components = {
@@ -45,9 +52,9 @@ const components: Components = {
 
 export function Markdown({ children, className }: { children: string; className?: string }) {
   return (
-    <div className={clsx("text-[15px] text-ink", className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {children}
+    <div className={clsx("text-[15px] text-ink [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1", className)}>
+      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[[rehypeKatex, katex]]} components={components}>
+        {prepareMath(children)}
       </ReactMarkdown>
     </div>
   );

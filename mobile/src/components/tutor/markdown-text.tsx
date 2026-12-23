@@ -1,7 +1,9 @@
 /** Renders a tutor reply's Markdown with selectable text. https links open in the in-app browser and show their host. */
 import { memo, useMemo } from "react";
+import { ScrollView } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Text, View } from "@/tw";
+import { InlineMath, MathBlock } from "@/components/learn/math-view";
 import { httpsHost, linkDisplay, parseMarkdown, type Inline } from "./markdown";
 
 function openLink(url: string) {
@@ -22,6 +24,8 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
             {` ${n.text} `}
           </Text>
         );
+      case "math":
+        return <InlineMath key={i} node={n} size={15} />;
       case "link": {
         // The label is written by the LLM, so always show where the link really goes.
         const { label, host } = linkDisplay(n.text, n.url, n.host);
@@ -50,6 +54,9 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
   });
 }
 
+/** A formula is an image, which a screen reader would skip in the middle of a sentence: such text gets a spoken form. */
+const mathLabel = (nodes: Inline[]) => (nodes.some((n) => n.type === "math") ? nodes.map((n) => n.text).join("") : undefined);
+
 export const MarkdownText = memo(function MarkdownText({ source }: { source: string }) {
   const blocks = useMemo(() => parseMarkdown(source), [source]);
   return (
@@ -63,6 +70,19 @@ export const MarkdownText = memo(function MarkdownText({ source }: { source: str
               </Text>
             </View>
           );
+        if (b.type === "math")
+          return (
+            <MathBlock
+              key={i}
+              node={b}
+              size={16}
+              scroller={(formula) => (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 4 }}>
+                  {formula}
+                </ScrollView>
+              )}
+            />
+          );
         if (b.type === "heading")
           return (
             <Text key={i} selectable accessibilityRole="header" className="type-heading text-ink">
@@ -75,7 +95,7 @@ export const MarkdownText = memo(function MarkdownText({ source }: { source: str
               {b.items.map((item, j) => (
                 <View key={j} className="flex-row gap-2">
                   <Text className="min-w-5 text-[15px] leading-[24px] text-muted">{b.ordered ? `${b.start + j}.` : "•"}</Text>
-                  <Text selectable className="flex-1 text-[15px] leading-[24px] text-ink">
+                  <Text selectable className="flex-1 text-[15px] leading-[24px] text-ink" accessibilityLabel={mathLabel(item)}>
                     <Inlines nodes={item} />
                   </Text>
                 </View>
@@ -83,7 +103,7 @@ export const MarkdownText = memo(function MarkdownText({ source }: { source: str
             </View>
           );
         return (
-          <Text key={i} selectable className="text-[15px] leading-[24px] text-ink">
+          <Text key={i} selectable className="text-[15px] leading-[24px] text-ink" accessibilityLabel={mathLabel(b.inlines)}>
             <Inlines nodes={b.inlines} />
           </Text>
         );

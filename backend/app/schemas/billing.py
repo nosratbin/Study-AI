@@ -11,7 +11,7 @@ Slug = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pa
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=80)]
 Tagline = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 FeatureLabel = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
-Price = Annotated[int, Field(ge=0, le=500_000)]  # SSLCommerz takes up to 500,000 BDT
+Price = Annotated[int, Field(ge=0, le=500_000)]
 
 
 class PlanFeature(BaseModel):
@@ -246,7 +246,7 @@ class RefundIn(BaseModel):
 
 class RefundOut(BaseModel):
     payment: "AdminPaymentOut"
-    manual_refund_required: bool  # SSLCommerz: return the money in the merchant panel
+    manual_refund_required: bool  # real gateways: return the money in the merchant panel
 
 
 # ---------- coupons ----------

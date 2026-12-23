@@ -11,6 +11,7 @@ import base64
 import hashlib
 import html
 import json
+import re
 import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta, timezone
@@ -386,8 +387,21 @@ DOC_TAGS = {"h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr", "strong", "b", 
 DOC_ATTRS = {"a": {"href"}, "th": {"align"}, "td": {"align"}, "ol": {"start"}}
 
 
+# Google Docs can't import formulas, so LaTeX is exported as code: Markdown would otherwise eat its underscores.
+# Code comes first in the pattern, and prices ("$5 to $10") don't match: the same rules as web/src/lib/math.ts.
+_CODE_OR_MATH = re.compile(
+    r"(?P<code>^ {0,3}```.*?^ {0,3}```|`[^`\n]+`)|\$\$(?P<block>.+?)\$\$|\$(?=[^\s$])(?P<inline>[^$\n]*?)(?<!\s)\$(?!\d)",
+    re.DOTALL | re.MULTILINE)
+
+
+def _math_as_code(m: re.Match) -> str:
+    if m["code"]:
+        return m["code"]
+    return f"`{' '.join((m['block'] or m['inline']).split())}`"
+
+
 def lesson_body_html(content_md: str) -> str:
-    raw = md.markdown(content_md, extensions=["fenced_code", "tables", "sane_lists"])
+    raw = md.markdown(_CODE_OR_MATH.sub(_math_as_code, content_md), extensions=["fenced_code", "tables", "sane_lists"])
     return nh3.clean(raw, tags=DOC_TAGS, attributes=DOC_ATTRS, url_schemes={"http", "https", "mailto"},
                      link_rel="noopener noreferrer")
 

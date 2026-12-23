@@ -360,7 +360,7 @@ export interface AdminOpportunity {
 
 /* ---------- Phase 3: Google Workspace ---------- */
 
-export type GoogleFeature = "drive" | "calendar";
+export type GoogleFeature = "drive" | "calendar" | "tasks";
 
 export interface GoogleStatus {
   configured: boolean;
@@ -621,6 +621,10 @@ export interface StudyTask {
   lesson_id: string | null;
   lesson_title: string | null;
   notes: string | null;
+  /** "16:30:00", Bangladesh time. */
+  start_time: string | null;
+  /** A copy is in the student's Google Tasks list. */
+  google_synced: boolean;
 }
 
 export interface TaskSuggestion {
@@ -637,6 +641,63 @@ export interface PlannerSummary {
   tasks_done: number;
   tasks_total: number;
   streak_days: number;
+}
+
+export interface WorkSession {
+  id: string;
+  started_at: string;
+  minutes: number;
+  task_title: string | null;
+}
+
+export interface WeekTotals {
+  score: number;
+  tasks_done: number;
+  focus_minutes: number;
+  lessons_completed: number;
+}
+
+export interface TrackingDay extends WeekTotals {
+  day: string;
+  assessments_taken: number;
+}
+
+export interface TrackingBoard {
+  /** The last 30 days, oldest first. */
+  days: TrackingDay[];
+  current_streak: number;
+  best_streak: number;
+  this_week: WeekTotals;
+  last_week: WeekTotals;
+  /** The 10 most recent. */
+  sessions: WorkSession[];
+}
+
+export interface LeaderRow {
+  rank: number;
+  /** First name and last initial. */
+  name: string;
+  score: number;
+  me: boolean;
+}
+
+export interface Achievement {
+  key: string;
+  title: string;
+  description: string;
+  earned: boolean;
+  progress: number;
+  goal: number;
+}
+
+export interface Scoreboard {
+  week_start: string;
+  my_score: number;
+  my_rank: number | null;
+  leaderboard: LeaderRow[];
+  achievements: Achievement[];
+  lifetime: Record<string, number>;
+  rules: string[];
 }
 
 /** "12 Mar 2026" for a date or datetime, in Bangladesh time. */
@@ -833,4 +894,118 @@ export function timeAgo(iso: string): string {
   for (const u of units) if (s >= u[0]) [div, name] = u;
   const n = Math.floor(s / div);
   return `${n} ${name}${n === 1 ? "" : "s"} ago`;
+}
+
+// ---------- Billing ----------
+
+export type BillingCycle = "monthly" | "yearly";
+export type PaymentStatus = "initiated" | "paid" | "failed" | "canceled" | "refunded";
+export type PaymentProvider = "test" | "aamarpay";
+
+export interface PlanFeature {
+  label: string;
+  /** Not shipped yet: shown as coming, never sold as available. */
+  soon: boolean;
+}
+
+export interface Plan {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  price_monthly: number;
+  price_yearly: number;
+  currency: string;
+  features: PlanFeature[];
+  limits: { ai_messages_per_day?: number | null };
+  contact_sales: boolean;
+  highlight: boolean;
+}
+
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  billing_cycle: BillingCycle;
+  status: "active" | "canceled" | "expired";
+  current_period_start: string;
+  current_period_end: string;
+  cancel_at_period_end: boolean;
+  sponsored: boolean;
+  sponsor: string | null;
+}
+
+export interface Payment {
+  id: string;
+  tran_id: string;
+  /** Plan or product name. */
+  plan_name: string;
+  /** Set for one-off products (academies, verified certificates, evaluations). */
+  product_slug: string | null;
+  /** Null for one-off products. */
+  billing_cycle: BillingCycle | null;
+  amount: number;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  currency: string;
+  provider: PaymentProvider;
+  status: PaymentStatus;
+  method: string | null;
+  failure_reason: string | null;
+  created_at: string;
+  paid_at: string | null;
+  refunded_at: string | null;
+  refund_reason: string | null;
+  invoice_id: string | null;
+}
+
+export interface BillingMe {
+  plan: Plan | null;
+  subscription: Subscription | null;
+  ai_daily_limit: number;
+  payments: Payment[];
+  test_mode: boolean;
+  payments_enabled: boolean;
+  /** A licence from the student's institution that gives them a plan. */
+  institution: { institution_name: string; plan_name: string; ends_on: string } | null;
+}
+
+export interface Checkout {
+  tran_id: string;
+  checkout_url: string;
+  provider: PaymentProvider;
+}
+
+export interface Invoice {
+  id: string;
+  number: string;
+  plan_name: string;
+  /** Null for one-off products. */
+  billing_cycle: BillingCycle | null;
+  amount: number;
+  currency: string;
+  period_start: string;
+  period_end: string;
+  billed_name: string;
+  billed_email: string;
+  issued_at: string;
+  note: string | null;
+  tran_id: string;
+  provider: PaymentProvider;
+  method: string | null;
+  list_amount: number;
+  discount_amount: number;
+  coupon_code: string | null;
+  status: PaymentStatus;
+  refunded_at: string | null;
+}
+
+export interface Quote {
+  plan_slug: string;
+  billing_cycle: BillingCycle;
+  list_amount: number;
+  discount_amount: number;
+  amount: number;
+  coupon_code: string | null;
+  coupon_description: string | null;
 }

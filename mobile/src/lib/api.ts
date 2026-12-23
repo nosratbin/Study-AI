@@ -141,6 +141,9 @@ export async function api<T>(
   const { method = "GET", body, retry = true, signal, auth = true } = opts;
   const headers: Record<string, string> = { "X-Client-Type": "mobile", Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  // Android keeps GET responses in an on-disk HTTP cache; MindCare data must never be written there.
+  // Not on web, where the backend's CORS list doesn't allow this header.
+  if (process.env.EXPO_OS !== "web" && path.startsWith("/mindcare")) headers["Cache-Control"] = "no-store";
   const token = auth ? await getAccessToken() : null;
   if (token) headers.Authorization = `Bearer ${token}`;
 

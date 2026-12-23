@@ -74,7 +74,7 @@ export default function BillingPage() {
     try {
       const code = quotes[p.slug]?.coupon_code ?? null; // only send a coupon to plans it applies to
       const r = await api<Checkout>("/subscriptions", { method: "POST", body: { plan_slug: p.slug, billing_cycle: cycle, coupon_code: code } });
-      window.location.assign(r.checkout_url); // the test checkout page, or the SSLCommerz gateway
+      window.location.assign(r.checkout_url); // the test checkout page
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not start checkout.");
       setBusy(null);

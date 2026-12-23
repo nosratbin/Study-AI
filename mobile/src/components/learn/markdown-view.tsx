@@ -9,6 +9,7 @@ import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { cn } from "@/lib/cn";
 import { Text, View } from "@/tw";
+import { InlineMath, MathBlock } from "./math-view";
 import { inlineText, parseMarkdown, stripLeadingTitle, type Block, type Inline } from "./markdown";
 
 const MONO = Platform.select({ android: "monospace", ios: "Menlo", default: "monospace" });
@@ -75,6 +76,7 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
             </Text>
           );
         }
+        if (n.type === "math") return <InlineMath key={i} node={n} size={16} />;
         if (n.type === "image") {
           // Images inside running text show only their alt text.
           return n.alt ? (
@@ -102,6 +104,9 @@ function Inlines({ nodes }: { nodes: Inline[] }) {
   );
 }
 
+/** A formula is an image, which a screen reader would skip in the middle of a sentence: such text gets a spoken form. */
+const mathLabel = (nodes: Inline[]) => (nodes.some((n) => n.type === "math") ? inlineText(nodes) : undefined);
+
 const BODY = "text-[16px] leading-[26px] text-ink";
 
 function BlockView({ block }: { block: Block }) {
@@ -114,7 +119,7 @@ function BlockView({ block }: { block: Block }) {
       );
     case "paragraph":
       return (
-        <Text selectable className={BODY}>
+        <Text selectable className={BODY} accessibilityLabel={mathLabel(block.content)}>
           <Inlines nodes={block.content} />
         </Text>
       );
@@ -126,13 +131,15 @@ function BlockView({ block }: { block: Block }) {
               <Text className={cn(BODY, "min-w-5 text-right", item.ordered ? "font-semibold text-brand-700" : "text-muted")} importantForAccessibility="no">
                 {item.ordered ? `${item.number}.` : "•"}
               </Text>
-              <Text selectable className={cn(BODY, "flex-1")}>
+              <Text selectable className={cn(BODY, "flex-1")} accessibilityLabel={mathLabel(item.content)}>
                 <Inlines nodes={item.content} />
               </Text>
             </View>
           ))}
         </View>
       );
+    case "math":
+      return <MathBlock node={block} size={17} scroller={(formula) => <SideScroll contentContainerStyle={{ paddingVertical: 4 }}>{formula}</SideScroll>} />;
     case "code":
       return (
         <View className="overflow-hidden rounded-2xl bg-[#0F172A]">

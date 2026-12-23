@@ -54,9 +54,10 @@ ACADEMIES: list[dict] = [
     {
         "slug": "web-development", "name": "Web Development",
         "summary": "HTML, CSS, JavaScript and building for the web.",
-        "description": "Planned. The courses for this academy haven't been written yet.",
-        "courses": [],
-        "capstone": None,
+        "description": "Build pages with HTML and CSS, make them react with JavaScript, then write a complete app with an API, "
+                       "a database, sign-in, tests and deployment.",
+        "courses": ["html-css-school", "javascript-web-college", "fullstack-web-university"],
+        "capstone": "community-notice-board",
     },
 ]
 

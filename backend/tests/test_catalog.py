@@ -10,7 +10,7 @@ from app.models.enums import OpportunityCategory, VerificationStatus
 from app.seed import seed_courses
 from app.seed_careers import seed_careers
 from app.seed_challenges import seed_challenges
-from app.seed_full_courses import CONTENT_DIR, seed_catalog
+from app.seed_full_courses import CONTENT_DIR, FULL_COURSES, load_lessons, seed_catalog
 
 from .test_phase4 import student
 
@@ -39,6 +39,16 @@ def test_catalog_lessons_have_modules_and_valid_library_links():
             assert c.get("outline") and all(m["lessons"] for m in c["outline"]), f"{c['slug']} needs an outline"
 
 
+def test_every_course_file_is_complete():
+    known = {c["slug"] for c in CATALOG} | {c["slug"] for c in FULL_COURSES}
+    for path in CONTENT_DIR.glob("*.md"):
+        assert path.stem in known, f"{path.name} belongs to no course, so nobody would see it"
+        lessons = load_lessons(path.stem)
+        assert len({x.title for x in lessons}) == len(lessons) >= 6, path.stem
+        for x in lessons:
+            assert x.module and x.minutes > 0 and x.content_md.startswith("# ") and len(x.content_md) > 1000, f"{path.stem}: {x.title}"
+
+
 def test_course_detail_coming_soon_and_related_links(client, db_session):
     seed_catalog(db_session)
     seed_challenges(db_session)
@@ -54,15 +64,19 @@ def test_course_detail_coming_soon_and_related_links(client, db_session):
                     official_url="https://example.org", deadline=now - timedelta(days=1), tags=["machine-learning"],
                     verification_status=VerificationStatus.verified),
     ])
+    # Every catalogue course has lessons now, so make one that is still being written.
+    soon_course = db_session.scalar(select(Course).where(Course.slug == "robotics-iot-school"))
+    soon_course.lessons.clear()
+    soon_course.outline = [{"module": "Module 1 · Circuits", "lessons": ["Voltage, current and resistance"]}]
     db_session.commit()
     student(client)  # college student
 
     cards = {c["slug"]: c for c in client.get("/api/courses").json()}
     assert cards["python-oop-college"]["coming_soon"] is False
-    assert cards["sql-databases-college"]["coming_soon"] is True
+    assert cards["robotics-iot-school"]["coming_soon"] is True
     assert not set(RETIRED_DEMO_SLUGS) & set(cards)
 
-    soon = client.get("/api/courses/sql-databases-college").json()
+    soon = client.get("/api/courses/robotics-iot-school").json()
     assert soon["lessons"] == [] and soon["outline"] and soon["outline"][0]["lessons"]
 
     ml = client.get("/api/courses/ml-regression-classification-college").json()

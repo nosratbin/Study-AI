@@ -263,7 +263,7 @@ def target_for(db: Session, user: User, product: Product, target: str | None) ->
 
 
 def check_purchasable(db: Session, user: User, product: Product, target: str | None) -> str:
-    if not product.is_active or product.price < billing.SSLCOMMERZ_MIN_AMOUNT:
+    if not product.is_active or product.price < billing.MIN_AMOUNT:
         raise ApiError(400, "product_not_purchasable", "This item can't be bought right now.")
     t = target_for(db, user, product, target)
     if has_access(db, user, product, t):

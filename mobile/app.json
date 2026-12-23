@@ -10,7 +10,7 @@
     "backgroundColor": "#F5F5F4",
     "android": {
       "package": "com.iccheghuri.study.app",
-      "versionCode": 1,
+      "versionCode": 4,
       "adaptiveIcon": {
         "backgroundColor": "#F97316",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

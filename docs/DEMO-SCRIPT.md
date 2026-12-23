@@ -11,7 +11,7 @@ A 12-minute walkthrough of the live site, https://iccheghuri.tech. It follows on
   - **Teacher**: a verified teacher (Admin → Users → set role, then verify).
   - **Admin**: your own account, promoted in Supabase with `UPDATE users SET role='admin' WHERE email='…'`.
 - [ ] As the student, finish one lesson and take one assessment ahead of time, so the dashboard, roadmap and passport have data.
-- [ ] As the admin, publish at least one final exam at Admin → Revenue → Exam review, if you plan to show academies.
+- [ ] Academy final exams are published (24 Dec 2026). To change or withdraw one, use Admin → Revenue → Exam review.
 - [ ] Have a second tab open on the student's public passport link, in a private window.
 - [ ] Phone hotspot ready in case the venue Wi-Fi blocks anything.
 
@@ -30,7 +30,7 @@ A 12-minute walkthrough of the live site, https://iccheghuri.tech. It follows on
 | 9 | 7:45 | **Project Lab** → a challenge → submit a GitHub link. **Study Planner** and **MindCare** in one sentence each. | MindCare data is encrypted and never read by any academic or teacher view. |
 | 10 | 8:30 | **Skill Passport** → copy the share link → show it in the private window. | A student can share verified skills with an employer without an account. |
 | 11 | 9:15 | Switch to the **teacher**: Project reviews → score the submission. Back as the student: the passport shows the reviewed project. | Teachers review work. Paid evaluations go first in the queue. |
-| 12 | 10:00 | **Plans & billing** → Student Plus → checkout on the test gateway → invoice. **Academies** → an academy page. | Payments run on a test gateway until SSLCommerz is approved. No money moves today. |
+| 12 | 10:00 | **Plans & billing** → Student Plus → checkout on the test gateway → invoice. **Academies** → an academy page. | Payments run on a test gateway until a real payment provider is connected. No money moves today. |
 | 13 | 11:00 | Switch to the **admin**: Revenue dashboard (MRR, P&L), Institutions, Verify opportunities, Audit log. | The business runs from here, and every admin action is logged. |
 | 14 | 11:45 | Close on the dashboard. | |
 
@@ -45,4 +45,3 @@ A 12-minute walkthrough of the live site, https://iccheghuri.tech. It follows on
 
 - Real payments. Checkout uses the test gateway.
 - The Android app, unless you have the APK installed on the phone you're showing.
-- Data Science and Web Development academies. They show "Coming soon".

@@ -13,6 +13,8 @@ export const COURSE_CATEGORIES = [
   { value: "digital_literacy", label: "Digital literacy" },
   { value: "mathematics", label: "Mathematics" },
   { value: "databases", label: "Databases" },
+  { value: "data_engineering", label: "Data engineering" },
+  { value: "web_development", label: "Web development" },
   { value: "security", label: "Security" },
   { value: "nlp", label: "NLP & LLMs" },
   { value: "ai_agents", label: "AI agents" },

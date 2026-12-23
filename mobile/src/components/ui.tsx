@@ -224,7 +224,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (typeof children === "string" ? children : undefined)}
       accessibilityState={{ disabled: inactive, busy: loading }}
-      className={cn("grow flex-row items-center justify-center rounded-full", s.box, buttonBase[variant], inactive && "opacity-50")}
+      className={cn("flex-row items-center justify-center rounded-full", s.box, buttonBase[variant], inactive && "opacity-50")}
     >
       {loading ? (
         <ActivityIndicator color={fg} />

@@ -7,20 +7,16 @@ current one from today (no proration in phase 1).
 Gateways
 - test: the built-in test gateway. The web app shows a checkout page where the student picks pay, fail or cancel.
   No money moves. Default, so the whole flow works offline and in tests.
-- sslcommerz: SSLCommerz hosted checkout (sandbox unless SSLCOMMERZ_SANDBOX=false). A payment only counts once the
-  validation API confirms it server-to-server (status VALID/VALIDATED, same tran_id, amount and currency), following
-  the official library (github.com/sslcommerz/SSLCommerz-PHP, SslCommerzNotification::validate). Browser callbacks
-  and the IPN carry no authority on their own.
+- aamarpay: planned, not built. The name and settings exist so the credentials can be filled in; choosing it turns
+  checkout off (payments_enabled is False) until the integration is written. See docs/REVENUE-REMAINING.md, "Payments".
 """
 
 import calendar
-import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-import httpx
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -31,8 +27,7 @@ from app.models.enums import BillingCycle, CouponKind, PaymentProvider, PaymentS
 from app.services.notify import notify
 
 FREE_SLUG = "free"
-SSLCOMMERZ_MIN_AMOUNT = 10  # BDT, the gateway's lower limit
-PAID_STATUSES = {"VALID", "VALIDATED"}
+MIN_AMOUNT = 10  # BDT, the lowest price a checkout takes
 
 
 def aware(dt: datetime | None) -> datetime | None:
@@ -121,7 +116,7 @@ def ai_daily_limit(db: Session, user: User) -> int:
 
 
 def new_tran_id() -> str:
-    return "IG" + secrets.token_hex(8).upper()  # 18 chars; SSLCommerz allows 30
+    return "IG" + secrets.token_hex(8).upper()
 
 
 def check_can_buy(user: User) -> None:
@@ -136,7 +131,7 @@ def check_purchasable(plan: SubscriptionPlan, cycle: BillingCycle) -> int:
     if not plan.is_active or plan.contact_sales or plan.slug == FREE_SLUG:
         raise ApiError(400, "plan_not_purchasable", "This plan can't be bought online.")
     amount = price(plan, cycle)
-    if amount < SSLCOMMERZ_MIN_AMOUNT:
+    if amount < MIN_AMOUNT:
         raise ApiError(400, "plan_not_purchasable", "This plan has no price for that billing period.")
     return amount
 
@@ -196,9 +191,9 @@ def apply_coupon(db: Session, user: User, list_amount: int, item_slug: str, item
         raise _coupon_error("You've already used that coupon, or it's on a checkout you haven't finished yet.")
     discount = list_amount * c.value // 100 if c.kind == CouponKind.percent else c.value
     discount = min(discount, list_amount)
-    if list_amount - discount < SSLCOMMERZ_MIN_AMOUNT:
-        # The gateway can't take less than 10 BDT. Free access goes through scholarships instead.
-        discount = list_amount - SSLCOMMERZ_MIN_AMOUNT
+    if list_amount - discount < MIN_AMOUNT:
+        # A checkout can't go below MIN_AMOUNT. Free access goes through scholarships instead.
+        discount = list_amount - MIN_AMOUNT
     return Quote(list_amount, max(0, discount), list_amount - max(0, discount), c)
 
 
@@ -220,22 +215,14 @@ def start_checkout(db: Session, user: User, plan: SubscriptionPlan, cycle: Billi
 
 
 def open_payment(db: Session, user: User, q: Quote, payment: Payment) -> tuple[Payment, str]:
-    """Fill in the price and gateway for a new plan or product payment, then start the gateway session."""
+    """Fill in the price and gateway for a new plan or product payment, and return its checkout URL."""
     s = get_settings()
     payment.user_id, payment.amount, payment.list_amount, payment.discount_amount = user.id, q.amount, q.list_amount, q.discount
     payment.coupon_id = q.coupon.id if q.coupon else None
     payment.provider, payment.tran_id, payment.details = PaymentProvider(s.payment_provider), new_tran_id(), {}
     db.add(payment)
     db.flush()
-    db.refresh(payment)  # load plan/product for the gateway's product name
-    if payment.provider == PaymentProvider.sslcommerz:
-        try:
-            url = _sslcommerz_session(user, payment)
-        except ApiError:
-            db.commit()  # keep the failed attempt (and its reason) for support
-            raise
-    else:
-        url = f"{s.web_app_url.rstrip('/')}/billing/checkout/{payment.tran_id}"
+    url = f"{s.web_app_url.rstrip('/')}/billing/checkout/{payment.tran_id}"
     db.commit()
     return payment, url
 
@@ -314,7 +301,7 @@ def _invoice(db: Session, payment: Payment, user: User, now: datetime, start: da
 
 def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
     """Refund a paid payment and take back the period it bought. Returns True when the money must be returned by hand
-    in the gateway's merchant panel (SSLCommerz); the test gateway has nothing to return."""
+    in the gateway's merchant panel; the test gateway has nothing to return."""
     if payment.status != PaymentStatus.paid:
         raise ApiError(409, "not_refundable", "Only paid payments can be refunded.")
     now = datetime.now(UTC)
@@ -339,7 +326,7 @@ def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
     notify(db, payment.user_id, "Payment refunded",
            f"Your payment of ৳{payment.amount:,} for {payment.item_name} was refunded.", kind="info", link="/billing")
     db.commit()
-    return payment.provider == PaymentProvider.sslcommerz
+    return payment.provider != PaymentProvider.test
 
 
 # ---------- scholarships (sponsored access) ----------
@@ -399,116 +386,6 @@ def cancel_subscription(db: Session, user: User, cancel: bool) -> Subscription:
     sub.canceled_at = datetime.now(UTC) if cancel else None
     db.commit()
     return sub
-
-
-# ---------- SSLCommerz ----------
-
-
-@dataclass
-class _Gateway:
-    domain: str
-    store_id: str
-    store_password: str
-
-
-def _gw() -> _Gateway:
-    s = get_settings()
-    domain = "https://sandbox.sslcommerz.com" if s.sslcommerz_sandbox else "https://securepay.sslcommerz.com"
-    return _Gateway(domain, s.sslcommerz_store_id, s.sslcommerz_store_password)
-
-
-def _client() -> httpx.Client:
-    """Overridden in tests with an httpx.MockTransport."""
-    return httpx.Client(timeout=30)
-
-
-def _callback_base() -> str:
-    s = get_settings()
-    return (s.payment_callback_base_url or s.web_app_url).rstrip("/") + s.api_prefix
-
-
-def _sslcommerz_session(user: User, payment: Payment) -> str:
-    gw, base = _gw(), _callback_base()
-    profile = user.student_profile
-    data = {
-        "store_id": gw.store_id, "store_passwd": gw.store_password,
-        "total_amount": f"{payment.amount:.2f}", "currency": payment.currency, "tran_id": payment.tran_id,
-        "success_url": f"{base}/payments/sslcommerz/return?outcome=success",
-        "fail_url": f"{base}/payments/sslcommerz/return?outcome=fail",
-        "cancel_url": f"{base}/payments/sslcommerz/return?outcome=cancel",
-        "ipn_url": f"{base}/payments/webhook",
-        # The gateway asks for an address and phone; we don't collect them, so neutral placeholders go instead.
-        "cus_name": user.full_name[:50], "cus_email": user.email[:50], "cus_add1": (profile.district if profile and profile.district else "Bangladesh")[:50],
-        "cus_city": (profile.district if profile and profile.district else "Dhaka")[:50], "cus_postcode": "1000",
-        "cus_country": "Bangladesh", "cus_phone": "01700000000",
-        "shipping_method": "NO", "num_of_item": "1",
-        "product_name": f"IccheGhuri {payment.item_name}{f' ({payment.billing_cycle.value})' if payment.billing_cycle else ''}"[:255],
-        "product_category": "education", "product_profile": "non-physical-goods",
-        "value_a": str(payment.id),
-    }
-    try:
-        with _client() as c:
-            r = c.post(f"{gw.domain}/gwprocess/v4/api.php", data=data)
-        body = r.json()
-    except (httpx.HTTPError, ValueError):
-        payment.status = PaymentStatus.failed
-        payment.failure_reason = "Could not reach the payment gateway."
-        raise ApiError(502, "gateway_unreachable", "We couldn't reach the payment gateway. Please try again in a minute.")
-    url = body.get("GatewayPageURL")
-    if body.get("status") != "SUCCESS" or not url:
-        payment.status = PaymentStatus.failed
-        payment.failure_reason = str(body.get("failedreason") or "Gateway refused the session")[:300]
-        raise ApiError(502, "gateway_error", "The payment gateway couldn't start checkout. Please try again.")
-    payment.details = {"sessionkey": body.get("sessionkey")}
-    return url
-
-
-def verify_sign(post: dict[str, str], store_password: str) -> bool:
-    """SSLCommerz callback signature: md5 over the `verify_key` fields plus md5(store password), sorted by key."""
-    sign, keys = post.get("verify_sign"), post.get("verify_key")
-    if not sign or not keys:
-        return False
-    fields = {k: post[k] for k in keys.split(",") if k in post}
-    fields["store_passwd"] = hashlib.md5(store_password.encode()).hexdigest()
-    raw = "&".join(f"{k}={v}" for k, v in sorted(fields.items()))
-    return secrets.compare_digest(hashlib.md5(raw.encode()).hexdigest(), sign)
-
-
-def sslcommerz_validate(db: Session, payment: Payment, val_id: str) -> Payment:
-    """Ask SSLCommerz whether `val_id` really paid this payment, then activate or fail it."""
-    gw = _gw()
-    try:
-        with _client() as c:
-            r = c.get(f"{gw.domain}/validator/api/validationserverAPI.php",
-                      params={"val_id": val_id, "store_id": gw.store_id, "store_passwd": gw.store_password, "v": 1, "format": "json"})
-        v = r.json()
-    except (httpx.HTTPError, ValueError):
-        # Leave it initiated: the IPN or the student's retry can still confirm it.
-        raise ApiError(502, "gateway_unreachable", "We couldn't confirm the payment with the gateway yet.")
-    status = str(v.get("status", ""))
-    try:
-        amount_ok = abs(float(v.get("amount", 0)) - payment.amount) < 1
-    except (TypeError, ValueError):
-        amount_ok = False
-    if status in PAID_STATUSES and v.get("tran_id") == payment.tran_id and amount_ok and v.get("currency_type", "BDT") == payment.currency:
-        keep = {k: v.get(k) for k in ("risk_level", "risk_title", "validated_on", "card_brand") if v.get(k) is not None}
-        return mark_paid(db, payment, provider_ref=val_id, bank_tran_id=v.get("bank_tran_id"), method=v.get("card_type"), details=keep)
-    reason = "Payment details did not match" if status in PAID_STATUSES else f"Gateway status {status or 'unknown'}"
-    return mark_unpaid(db, payment, PaymentStatus.failed, reason)
-
-
-def handle_sslcommerz_post(db: Session, post: dict[str, str], outcome: str) -> Payment | None:
-    """Browser return (success/fail/cancel) or IPN. Unknown tran_ids are ignored."""
-    payment = db.scalar(select(Payment).where(Payment.tran_id == post.get("tran_id", "")))
-    if not payment or payment.provider != PaymentProvider.sslcommerz:
-        return None
-    if outcome in ("success", "ipn") and post.get("val_id"):
-        if post.get("verify_sign") and not verify_sign(post, _gw().store_password):
-            return mark_unpaid(db, payment, PaymentStatus.failed, "Gateway signature did not match")
-        return sslcommerz_validate(db, payment, post["val_id"])
-    if outcome == "cancel":
-        return mark_unpaid(db, payment, PaymentStatus.canceled, "Cancelled at the gateway")
-    return mark_unpaid(db, payment, PaymentStatus.failed, post.get("error") or "Payment failed at the gateway")
 
 
 # ---------- reports ----------

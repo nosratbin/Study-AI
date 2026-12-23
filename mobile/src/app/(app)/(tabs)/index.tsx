@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { EmptyState, ErrorState, Screen } from "@/components/ui";
+import { EmptyState, ErrorState, Screen, TextAction } from "@/components/ui";
 import { celebrate, Skeleton } from "@/components/motion";
 import { AllDone } from "@/components/home/all-done";
 import { ContinueCard, ContinueCardSkeleton, StartLearningCard } from "@/components/home/continue-card";
 import { DeadlinesCard } from "@/components/home/deadlines-card";
 import { ForYouRail, ForYouRailSkeleton } from "@/components/home/for-you-rail";
 import { HomeHeader } from "@/components/home/home-header";
+import { go } from "@/components/home/navigation";
 import { StreakStrip } from "@/components/home/streak-strip";
 import { TaskRow, TaskRowSkeleton } from "@/components/home/task-row";
 import { NoTasksToday } from "@/components/home/task-suggestions";
 import { allDone, dhakaDate } from "@/components/home/today";
-import { PLANNER_KEY, usePlannerSummary, useTodayTasks, useToggleTask } from "@/components/home/use-today-tasks";
+import { PLANNER_KEY, todayTasksKey, usePlannerSummary, useTodayTasks, useToggleTask } from "@/components/home/use-today-tasks";
 import { UNREAD_KEY } from "@/components/notifications/use-notifications";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
@@ -46,7 +47,7 @@ export default function HomeScreen() {
     const t = setTimeout(() => setFailedTask(null), 5000);
     return () => clearTimeout(t);
   }, [failedTask]);
-  const toggle = useToggleTask(day, {
+  const toggle = useToggleTask(todayTasksKey(day), {
     onAllDone: () => {
       celebrate();
       setJustFinished(true);
@@ -116,14 +117,17 @@ export default function HomeScreen() {
         {summary.data ? <StreakStrip summary={summary.data} /> : null}
 
         <View className="flex-row items-end justify-between pt-2">
-          <Text className="type-heading text-ink" accessibilityRole="header">
-            Today
-          </Text>
-          {taskList.length ? (
-            <Text className="text-[13px] leading-[18px] text-muted">
-              {doneCount} of {taskList.length} done
+          <View className="gap-0.5">
+            <Text className="type-heading text-ink" accessibilityRole="header">
+              Today
             </Text>
-          ) : null}
+            {taskList.length ? (
+              <Text className="text-[13px] leading-[18px] text-muted">
+                {doneCount} of {taskList.length} done
+              </Text>
+            ) : null}
+          </View>
+          <TextAction label="Planner" accessibilityLabel="Open the Study Planner" onPress={() => go("/planner")} />
         </View>
         {everythingDone ? <AllDone animate={justFinished} /> : null}
       </View>

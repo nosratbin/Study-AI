@@ -1,5 +1,6 @@
 /** Client-side validation mirroring the backend rules (the backend remains authoritative). Keep in sync with web/src/lib/validation.ts. */
 import { z } from "zod";
+import { addDays, TASK_DAYS_AHEAD, TASK_DAYS_BACK } from "@/components/planner/calendar";
 
 const password = z
   .string()
@@ -68,6 +69,27 @@ export const contactSchema = z.object({
   subject: z.string().trim().min(2, "Add a subject").max(200),
   message: z.string().trim().min(10, "Message should be at least 10 characters").max(5000),
 });
+
+/** Mirrors the planner's TaskIn and `_check_due` (60 days back, 366 ahead). `today` is the Bangladesh calendar day. */
+export function taskSchema(today: string) {
+  return z.object({
+    title: z.string().trim().min(2, "Use at least 2 characters").max(200),
+    due_on: z.string().refine((d) => d >= addDays(today, -TASK_DAYS_BACK) && d <= addDays(today, TASK_DAYS_AHEAD), "Pick a date within the next year."),
+    planned_minutes: z.coerce.number({ error: "Enter 5 to 480 minutes" }).int("Use whole minutes").min(5, "Enter 5 to 480 minutes").max(480, "Enter 5 to 480 minutes"),
+    start_time: z.string().nullable(),
+  });
+}
+
+/** Mirrors the backend's SupportRequestIn. A phone number is only sent when the student chose phone. */
+export const supportRequestSchema = z
+  .object({
+    topic: z.enum(["stress", "study_pressure", "relationships", "feeling_low", "other"]),
+    message: z.string().trim().min(10, "Message should be at least 10 characters").max(3000),
+    preferred_contact: z.enum(["email", "phone"]),
+    phone: z.string().trim(),
+  })
+  .refine((v) => v.preferred_contact === "email" || /^\+?[0-9 -]{8,20}$/.test(v.phone), { path: ["phone"], message: "Enter a valid phone number, or choose email" })
+  .transform((v) => ({ ...v, phone: v.preferred_contact === "phone" ? v.phone : null }));
 
 export function zodErrors(err: z.ZodError): Record<string, string> {
   const out: Record<string, string> = {};

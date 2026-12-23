@@ -1,6 +1,6 @@
 """Business & Revenue module, phase 1: subscription plans, subscriptions, payments and invoices.
 
-Amounts are whole Bangladeshi taka (integers): every plan price is a whole number, and SSLCommerz takes BDT.
+Amounts are whole Bangladeshi taka (integers): every plan price is a whole number.
 Financial tables never hold academic data, and payments never store card numbers.
 """
 
@@ -79,7 +79,7 @@ class Payment(IdMixin, TimestampMixin, Base):
     provider: Mapped[PaymentProvider] = mapped_column(str_enum(PaymentProvider, "payment_provider"))
     status: Mapped[PaymentStatus] = mapped_column(str_enum(PaymentStatus, "payment_status"), default=PaymentStatus.initiated)
     tran_id: Mapped[str] = mapped_column(String(30), unique=True)  # our id, sent to the gateway
-    provider_ref: Mapped[str | None] = mapped_column(String(100))  # SSLCommerz val_id
+    provider_ref: Mapped[str | None] = mapped_column(String(100))  # the gateway's own id
     bank_tran_id: Mapped[str | None] = mapped_column(String(100))
     method: Mapped[str | None] = mapped_column(String(60))  # e.g. "BKASH-BKash", "VISA-Dutch Bangla"
     failure_reason: Mapped[str | None] = mapped_column(String(300))

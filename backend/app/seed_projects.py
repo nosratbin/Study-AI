@@ -255,4 +255,33 @@ Turn one model or LLM feature into a small web service real users could sign up 
 The live URL (if you keep it running), the GitHub repo, and a write-up covering architecture, tests, security
 choices and what it costs to run.""",
     },
+    {
+        "slug": "community-notice-board", "level": L.university, "title": "Notice board for your school or community", "hours": 12,
+        "skills": ["Web development", "HTML", "CSS", "JavaScript", "APIs", "SQL"],
+        "summary": "Build a web app where people read notices and signed-in members post them, from the database to the page.",
+        "starter": "https://github.com/new",
+        "brief": """## Goal
+Build a small web app that a school, club or neighbourhood could really use to share notices.
+
+## Must have
+1. Anyone can read the notices, newest first, on a phone and on a computer.
+2. People can sign up, sign in and sign out. Passwords are stored only as a salted hash.
+3. Signed-in people can post a notice. They can delete their own notices but nobody else's.
+4. The server checks every input and answers with clear errors. All SQL uses placeholders.
+5. The page shows what happens while it loads, when the list is empty and when something fails.
+
+## Test it
+- Write automated tests for signing in, posting, bad input and deleting someone else's notice.
+- Post `<script>alert(1)</script>` as a notice. It must appear as plain text.
+- Use the whole app with only the keyboard, and on a 360-pixel-wide screen.
+
+## Go further
+Add one feature that your users ask for: categories, search, Bangla and English, or images. Ask three people to try
+the app and write down where they get stuck.
+
+## What to submit
+The GitHub repository with a README (how to run the app and its tests), the live link if you put it online, and a
+write-up: how it is built, how you tested it, what you did for security, and one thing you would improve. Use invented
+notices, and no real phone numbers or private details.""",
+    },
 ]

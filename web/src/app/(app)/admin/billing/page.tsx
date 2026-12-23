@@ -249,7 +249,7 @@ export default function AdminBillingPage() {
           onDone={(manual) => {
             setRefunding(null);
             setNotice(manual
-              ? "Refund recorded and access removed. Return the money in the SSLCommerz merchant panel too."
+              ? "Refund recorded and access removed. Return the money in the gateway's merchant panel too."
               : "Refund recorded and access removed. Test payment, so no money needs returning.");
             payments.reload();
             overview.reload();

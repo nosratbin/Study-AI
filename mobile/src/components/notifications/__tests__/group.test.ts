@@ -46,6 +46,11 @@ describe("routeForLink", () => {
     ["/tutor", "/tutor"],
     ["/dashboard", "/"],
     ["/settings", "/profile"],
+    ["/billing", "/billing"],
+    ["/planner", "/planner"],
+    ["/tracking", "/tracking"],
+    ["/scoreboard", "/scoreboard"],
+    ["/mindcare", "/mindcare"],
     ["/learn/intro-to-ai?tab=1#x", "/course/intro-to-ai"],
     ["/learn/", "/learn"],
   ])("%s -> %s", (link, route) => {

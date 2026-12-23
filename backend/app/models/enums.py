@@ -139,7 +139,7 @@ class PaymentStatus(StrEnum):
 
 class PaymentProvider(StrEnum):
     test = "test"  # built-in test gateway: no money moves
-    sslcommerz = "sslcommerz"
+    aamarpay = "aamarpay"  # planned: settings only, no integration yet
 
 
 class CouponKind(StrEnum):

@@ -1,12 +1,15 @@
 /**
  * A small Markdown parser for tutor replies: paragraphs, headings, bullet and numbered lists, fenced code,
- * and inline bold/italic (nestable), code and https links. Anything else stays as plain text. No dependency on purpose.
+ * inline bold/italic (nestable), code, https links and LaTeX formulas (learn/math.ts). Anything else stays as plain text. No dependency on purpose.
  * Emphasis needs word boundaries for both `*` and `_`, so `x*y*z`, `2 * 3` and snake_case stay literal.
  */
+
+import { readInlineMath, readMathBlock, type MathNode } from "@/components/learn/math";
 
 export type Inline =
   | { type: "text"; text: string; bold?: boolean; italic?: boolean }
   | { type: "code"; text: string }
+  | MathNode
   /** Only https links become links. `host` is shown next to the label, because the label comes from the LLM. */
   | { type: "link"; text: string; url: string; host: string; bold?: boolean; italic?: boolean };
 
@@ -14,11 +17,12 @@ export type Block =
   | { type: "paragraph"; inlines: Inline[] }
   | { type: "heading"; inlines: Inline[] }
   | { type: "list"; ordered: boolean; start: number; items: Inline[][] }
-  | { type: "code"; text: string };
+  | { type: "code"; text: string }
+  | MathNode;
 
 type Style = { bold?: boolean; italic?: boolean };
 
-const ESCAPABLE = "\`*_[]()#+-.!";
+const ESCAPABLE = "\`*_[]()#+-.!$";
 const isWordChar = (c: string | undefined) => !!c && /[\p{L}\p{M}\p{N}]/u.test(c);
 const isSpace = (c: string | undefined) => c === undefined || /\s/.test(c);
 
@@ -55,6 +59,11 @@ function findCloser(src: string, from: number, delim: string): number {
   let i = from;
   while (i < src.length) {
     const c = src[i];
+    const math = readInlineMath(src, i);
+    if (math) {
+      i = math.end;
+      continue;
+    }
     if (c === "\\") {
       i += 2;
       continue;
@@ -84,6 +93,13 @@ export function parseInline(src: string, style: Style = {}): Inline[] {
   let i = 0;
   while (i < src.length) {
     const c = src[i];
+
+    const math = readInlineMath(src, i);
+    if (math) {
+      out.push(math.node);
+      i = math.end;
+      continue;
+    }
 
     if (c === "\\" && ESCAPABLE.includes(src[i + 1] ?? "")) {
       push(out, src[i + 1], style);
@@ -183,6 +199,14 @@ export function parseMarkdown(src: string): Block[] {
       continue;
     }
 
+    const math = readMathBlock(lines, i);
+    if (math) {
+      flushPara();
+      blocks.push(math.node);
+      i = math.next - 1;
+      continue;
+    }
+
     const heading = HEADING.exec(line);
     if (heading) {
       flushPara();
@@ -223,7 +247,7 @@ export function parseMarkdown(src: string): Block[] {
 export function plainText(src: string): string {
   return parseMarkdown(src)
     .map((b) => {
-      if (b.type === "code") return b.text;
+      if (b.type === "code" || b.type === "math") return b.text;
       if (b.type === "list") return b.items.map((it) => it.map((n) => n.text).join("")).join("\n");
       return b.inlines.map((n) => n.text).join("");
     })

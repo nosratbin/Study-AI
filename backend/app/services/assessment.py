@@ -19,6 +19,7 @@ TOPIC_LABELS = {
     "deep_learning": "Deep Learning",
     "data": "Data & Statistics",
     "ethics": "Responsible AI",
+    "web_development": "Web Development",
 }
 
 

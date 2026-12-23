@@ -56,6 +56,12 @@ export function routeForLink(link: string | null | undefined): string | null {
       return id ? `/lesson/${id}` : null;
     case "tutor":
       return id ? null : "/tutor";
+    case "billing":
+    case "planner":
+    case "tracking":
+    case "scoreboard":
+    case "mindcare":
+      return id ? null : `/${head}`;
     case "settings":
     case "profile":
       return id ? null : "/profile";

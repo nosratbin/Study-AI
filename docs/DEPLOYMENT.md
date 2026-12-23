@@ -40,7 +40,7 @@ cd backend
 | `GOOGLE_OAUTH_REDIRECT_URI` | `https://iccheghuri.tech/api/google/callback` |
 | `CORS_ORIGINS` | `["https://iccheghuri.tech"]` (JSON list, never `*`) |
 | `GUEST_ACCESS_ENABLED` | `true` only while judges need one-click guest sign-in. The guest admin sees only guest data and aggregate figures |
-| `PAYMENT_PROVIDER` | `test` until SSLCommerz is approved. In test mode anyone can mark their own checkout paid, so test payments are not real revenue |
+| `PAYMENT_PROVIDER` | `test`. The only other value, `aamarpay`, is planned and turns checkout off for now. In test mode anyone can mark their own checkout paid, so test payments are not real revenue |
 | `NEXT_PUBLIC_FIREBASE_*` | Every one of them, from `web/.env.local`. Set them before the build, because Next.js bakes them in |
 | `SENTRY_DSN` | Backend error monitoring (Sentry project `iccheghuri-server`), from `backend/.env.local` |
 | `NEXT_PUBLIC_SENTRY_DSN` | Web error monitoring (Sentry project `iccheghuri-web`), from `web/.env.local`. Set before the build |

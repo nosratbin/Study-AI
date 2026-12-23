@@ -119,7 +119,27 @@ This is a "Today" screen, not a dashboard.
   - Groups: Account, Learning (language), Appearance (system/light/dark), About, and Sign out at the bottom.
 - Sign out asks for confirmation.
 
-## Product rules (from the root CLAUDE.md, enforced in the UI too)
+### Plans and billing (pushed from Profile, students only)
+- **Plans:** the current plan at the top, a Monthly/Yearly control, paid plans as one-choice cards, a coupon field, and one sticky "Continue" button with the price.
+- **Test checkout:** the amount, one Pay button, and quiet "Simulate failure" and "Cancel" actions. A paid result is a peak moment.
+- **Payments and invoice:** a list of payments; a paid one opens its invoice.
+- Every one of these screens says **Test payment** while the backend reports test mode. Never show payment brands the app can't charge.
+
+### Study Planner (pushed from Home and Profile, students only)
+- **Planner:** a Week/Month calendar with dots, the chosen day's checklist, next-lesson suggestions, and one sticky "Add task" button. A task's options (Google Calendar, delete) live in a bottom sheet.
+- **Add task:** a pushed form with minute chips and the native date and time dialogs. Times are Bangladesh time.
+- **Focus timer:** one big countdown with Start/Pause pinned at the bottom. A finished focus round is a peak moment.
+
+### Tracking board and Scoreboard (pushed from Profile, students only)
+- **Tracking:** streak numbers, a tappable Monday-first consistency grid, this week against last week, focus sessions, and a daily log.
+- **Scoreboard:** Leaderboard and Achievements as segments. Names appear only as the backend sends them (first name and last initial).
+
+### MindCare (pushed from Profile only, students only)
+- The emergency number is always the first card, even before the directory loads. Its wording, the disclaimer and the support text match the website; never invent contacts or advice.
+- Check-in on the first screen; history, support and box breathing one tap away.
+- Data is fetched with `gcTime: 0` and `Cache-Control: no-store`, under the "mindcare" key. Never log it or read it from another screen.
+
+## Product rules (from `.claude/rules/product.md`, enforced in the UI too)
 - Seeded content shows a **Demo** badge (`is_demo`).
 - Students only see opportunities with `verification_status == verified`.
 - Assessment and quiz scores never come from the LLM. Tutor quizzes are practice only.

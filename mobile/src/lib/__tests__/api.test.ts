@@ -54,6 +54,14 @@ describe("api", () => {
     expect(header(calls[0].init, "Authorization")).toBe("Bearer A1");
   });
 
+  it("keeps MindCare responses out of the phone's HTTP cache", async () => {
+    mockFetch(async () => json(200, []));
+    await api("/mindcare/checkins?days=30");
+    await api("/courses");
+    expect(header(calls[0].init, "Cache-Control")).toBe("no-store");
+    expect(header(calls[1].init, "Cache-Control")).toBeUndefined();
+  });
+
   it("omits the bearer token when auth is false", async () => {
     mockFetch(async () => json(204, null));
     await api("/auth/logout", { method: "POST", body: { refresh_token: "OLD" }, auth: false });

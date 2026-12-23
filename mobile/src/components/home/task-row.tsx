@@ -8,11 +8,12 @@ import { Pressable, Text, View } from "@/tw";
 import { formatMinutes } from "./today";
 import { go } from "./navigation";
 
-/** One checklist row. The row toggles done; a linked lesson opens from the trailing button. */
-export const TaskRow = memo(function TaskRow({ task, onToggle }: { task: StudyTask; onToggle: (t: StudyTask) => void }) {
+/** One checklist row. The row toggles done; a linked lesson opens from the trailing button; `onMore` adds an options button. */
+export const TaskRow = memo(function TaskRow({ task, onToggle, onMore }: { task: StudyTask; onToggle: (t: StudyTask) => void; onMore?: (t: StudyTask) => void }) {
   const c = useColors();
   const done = task.status === "done";
-  const meta = [formatMinutes(task.planned_minutes), task.lesson_title && task.lesson_title !== task.title ? task.lesson_title : null]
+  const time = task.start_time?.slice(0, 5);
+  const meta = [time, formatMinutes(task.planned_minutes), task.lesson_title && task.lesson_title !== task.title ? task.lesson_title : null, onMore && task.google_synced ? "In Google Tasks" : null]
     .filter(Boolean)
     .join(" · ");
 
@@ -23,7 +24,7 @@ export const TaskRow = memo(function TaskRow({ task, onToggle }: { task: StudyTa
           onPress={() => onToggle(task)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: done }}
-          accessibilityLabel={`${task.title}, ${formatMinutes(task.planned_minutes)}`}
+          accessibilityLabel={[task.title, time, formatMinutes(task.planned_minutes)].filter(Boolean).join(", ")}
           className="min-h-14 flex-row items-center gap-3 py-3 pl-4"
         >
           <View
@@ -49,6 +50,16 @@ export const TaskRow = memo(function TaskRow({ task, onToggle }: { task: StudyTa
           className="h-12 w-12 items-center justify-center rounded-full active:bg-muted-bg"
         >
           <Ionicons name="arrow-forward-circle-outline" size={24} color={c.muted} />
+        </Pressable>
+      ) : null}
+      {onMore ? (
+        <Pressable
+          onPress={() => onMore(task)}
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${task.title}`}
+          className="h-12 w-12 items-center justify-center rounded-full active:bg-muted-bg"
+        >
+          <Ionicons name="ellipsis-vertical" size={20} color={c.muted} />
         </Pressable>
       ) : null}
     </View>

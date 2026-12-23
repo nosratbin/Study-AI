@@ -1,4 +1,4 @@
-# The same commands agents and people run locally (see CLAUDE.md "Commands").
+# The same commands agents and people run locally (see .claude/rules/commands.md).
 name: CI
 on:
   push:

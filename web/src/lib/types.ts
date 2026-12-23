@@ -904,7 +904,7 @@ export function timeAgo(iso: string): string {
 
 export type BillingCycle = "monthly" | "yearly";
 export type PaymentStatus = "initiated" | "paid" | "failed" | "canceled" | "refunded";
-export type PaymentProvider = "test" | "sslcommerz";
+export type PaymentProvider = "test" | "aamarpay";
 
 export interface PlanFeature {
   label: string;

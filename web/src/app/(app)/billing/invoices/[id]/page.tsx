@@ -52,7 +52,7 @@ export default function InvoicePage() {
             <div className="sm:text-right">
               <p className="text-xs font-medium uppercase tracking-wider text-muted">Payment</p>
               <p className="mt-1 font-medium tabular-nums">{d.tran_id}</p>
-              <p className="text-muted">{d.method ?? (d.provider === "test" ? "Test gateway" : "SSLCommerz")}</p>
+              <p className="text-muted">{d.method ?? (d.provider === "test" ? "Test gateway" : "aamarPay")}</p>
             </div>
           </div>
 
