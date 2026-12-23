@@ -28,7 +28,7 @@ cd backend
 |---|---|
 | `ENVIRONMENT` | `production`. Without it, the startup checks below are skipped and the API docs are public |
 | `COOKIE_SECURE` | `true` |
-| `DATABASE_URL` | Same as `backend/.env.local` (Supabase pooler) |
+| `DATABASE_URL` | Same as `backend/.env.local` (Supabase session pooler, port 5432). On Vercel the app switches to the transaction pooler (6543) itself, because session mode allows only 15 connections in total (`app/db/session.py`) |
 | `JWT_SECRET` | New random value, 32+ characters (`python -c "import secrets; print(secrets.token_urlsafe(48))"`) |
 | `DATA_ENCRYPTION_KEY` | **Same** key as `backend/.env.local`. A different key makes existing MindCare notes and support requests unreadable |
 | `GOOGLE_TOKEN_KEY` | Same as `backend/.env.local` (otherwise users must reconnect Google) |
