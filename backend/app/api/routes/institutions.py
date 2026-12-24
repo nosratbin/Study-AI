@@ -402,6 +402,8 @@ def add_assignment(body: AssignmentIn, request: Request, staff: TeacherUser, db:
     if db.scalar(select(InstitutionAssignment.id).where(InstitutionAssignment.institution_id == inst.id,
                                                         InstitutionAssignment.course_id == course.id)):
         raise ApiError(409, "already_assigned", "This course is already assigned.")
+    if body.due_on and body.due_on < svc.today():
+        raise ApiError(422, "due_in_past", "The due date has already passed.", details=[{"field": "due_on", "message": "Pick today or later"}])
     a = InstitutionAssignment(institution_id=inst.id, course_id=course.id, note=body.note or None, due_on=body.due_on, created_by=staff.id)
     db.add(a)
     db.flush()

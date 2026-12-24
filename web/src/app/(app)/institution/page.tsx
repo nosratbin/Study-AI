@@ -36,6 +36,7 @@ import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useApi } from "@/lib/use-api";
 import {
+  dhakaToday,
   levelLabel,
   timeAgo,
   type BulkInviteResult,
@@ -278,7 +279,7 @@ function Portal({ institutionId }: { institutionId?: string }) {
       {tab === "overview" && <Overview o={o} qs={qs} isAdmin={isAdmin} onCode={(next) => overview.setData(next)} />}
       {tab === "students" && <Students qs={qs} isAdmin={isAdmin} institutionId={institutionId} onChange={overview.reload} />}
       {tab === "assignments" && <Assignments qs={qs} assignments={o.assignments} onChange={overview.reload} />}
-      {tab === "members" && <Members qs={qs} isAdmin={isAdmin} seatsLeft={o.license ? o.license.seats - o.license.seats_used : null} onChange={overview.reload} />}
+      {tab === "members" && <Members qs={qs} isAdmin={isAdmin} seatsLeft={o.license ? Math.max(0, o.license.seats - o.license.seats_used) : null} onChange={overview.reload} />}
     </div>
   );
 }
@@ -302,6 +303,7 @@ function Overview({ o, qs, isAdmin, onCode }: { o: PortalOverview; qs: string; i
   const [error, setError] = useState<string | null>(null);
   const l = o.license;
   async function rotate() {
+    if (!window.confirm("Make a new join code? The old one stops working, so anyone who hasn't joined yet needs the new one.")) return;
     setRotating(true);
     setError(null);
     try {
@@ -596,7 +598,7 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
                 {options.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </Select>
             </Field>
-            <Field label="Due" htmlFor="as-due" optional><Input id="as-due" type="date" value={f.due_on} onChange={(e) => setF({ ...f, due_on: e.target.value })} /></Field>
+            <Field label="Due" htmlFor="as-due" optional><Input id="as-due" type="date" min={dhakaToday()} value={f.due_on} onChange={(e) => setF({ ...f, due_on: e.target.value })} /></Field>
             <Field label="Note to students" htmlFor="as-note" optional><Input id="as-note" value={f.note} maxLength={300} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
             <Button type="submit" loading={saving} disabled={!f.course_id} className="w-full"><CalendarDays className="size-4" aria-hidden /> Assign</Button>
           </form>

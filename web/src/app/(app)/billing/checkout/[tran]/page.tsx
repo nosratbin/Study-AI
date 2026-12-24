@@ -58,7 +58,7 @@ export default function TestCheckoutPage() {
     return (
       <div className="mx-auto max-w-md space-y-4">
         <Alert tone={p.status === "paid" ? "success" : "info"}>This payment is already {p.status === "paid" ? "paid" : "closed"}.</Alert>
-        <ButtonLink href={back} variant="secondary">Back to billing</ButtonLink>
+        <ButtonLink href={back} variant="secondary">{academy ? "Back to the academy" : "Back to billing"}</ButtonLink>
       </div>
     );
 

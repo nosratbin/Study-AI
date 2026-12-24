@@ -268,6 +268,9 @@ def test_portal_analytics_assignments_and_privacy(client, db_session, plans):
     logout(client)
 
     r = client.post("/api/institution/portal/assignments", headers=t2,
+                    json={"course_id": str(course.id), "due_on": str(today() - timedelta(days=1))})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "due_in_past"
+    r = client.post("/api/institution/portal/assignments", headers=t2,
                     json={"course_id": str(course.id), "note": "Finish by the exam", "due_on": str(today() + timedelta(days=14))})
     assert r.status_code == 201, r.text
     assert r.json()["students"] == 1 and r.json()["completed"] == 0

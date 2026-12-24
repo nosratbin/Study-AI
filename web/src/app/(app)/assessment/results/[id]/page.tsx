@@ -75,7 +75,7 @@ export default function ResultPage() {
         <Alert tone={r.passed ? "success" : "info"}>
           {r.passed
             ? `You passed (pass mark ${r.pass_percent}%). Your certificate is updated on your Skill Passport once every other step is done.`
-            : `The pass mark is ${r.pass_percent}%. Review the lessons for the topics above, then try again if you have attempts left. Exam answers aren't shown, so the questions stay fair.`}
+            : `The pass mark is ${r.pass_percent}%. Review the lessons for the topics below, then try again if you have attempts left. Exam answers aren't shown, so the questions stay fair.`}
         </Alert>
       )}
 
