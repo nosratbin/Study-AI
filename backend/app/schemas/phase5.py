@@ -267,7 +267,7 @@ class AdminQueues(BaseModel):
     opportunities_pending: int
     achievements_pending: int
     projects_submitted: int
-    teachers_unverified: int
+    teacher_applications: int  # waiting for a decision
     messages_open: int  # contact form; always 0 for guest admins
 
 

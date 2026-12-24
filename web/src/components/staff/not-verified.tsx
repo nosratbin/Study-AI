@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Alert, PageHeader } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 
@@ -12,8 +13,10 @@ export function NotVerifiedNotice({ title }: { title: string }) {
     <div className="space-y-6 animate-fade-up">
       <PageHeader title={title} />
       <Alert tone="info">
-        An admin needs to verify your teacher account first. Until then you can&apos;t see student records, author courses or review projects. You&apos;ll get a
-        notification once you&apos;re verified.
+        <span>
+          We need to confirm that you teach first. Until then you can&apos;t see student records, author courses or review projects.{" "}
+          <Link href="/teach" className="font-semibold underline">Apply or check your application</Link>
+        </span>
       </Alert>
     </div>
   );

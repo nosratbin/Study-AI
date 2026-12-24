@@ -38,6 +38,7 @@ from app.models import (
 )
 from app.models.enums import InstitutionStatus, InviteStatus, MemberRole, SubscriptionStatus
 from app.schemas.institution import (
+    AcceptInviteIn,
     AddAdminIn,
     AssignmentIn,
     AssignmentOut,
@@ -191,9 +192,11 @@ def _invite(db, user: User, invite_id: uuid.UUID) -> InstitutionInvite:
 
 
 @router.post("/invites/{invite_id}/accept", response_model=InstitutionMeOut)
-def accept(invite_id: uuid.UUID, request: Request, user: CurrentUser, db: DbSession):
-    inv = svc.respond_invite(db, user, _invite(db, user, invite_id), True)
-    _audit(db, request, user, "institution.join", "institution", inv.institution_id, {"via": "invite", "role": inv.role.value})
+def accept(invite_id: uuid.UUID, request: Request, user: CurrentUser, db: DbSession, body: AcceptInviteIn | None = None):
+    was = user.role
+    inv = svc.respond_invite(db, user, _invite(db, user, invite_id), True, bool(body and body.become_teacher))
+    _audit(db, request, user, "institution.join", "institution", inv.institution_id,
+           {"via": "invite", "role": inv.role.value, **({"account": [was.value, user.role.value]} if user.role != was else {})})
     db.commit()
     return me(user, db)
 
@@ -320,16 +323,18 @@ def portal_members(staff: TeacherUser, db: DbSession, institution_id: uuid.UUID 
 
 
 def _invite_mail(inst: Institution, inviter: User, email: str, role: MemberRole) -> Mail:
-    url = f"{get_settings().web_app_url.rstrip('/')}/institution"
-    who = "a student" if role == MemberRole.student else "a teacher"
+    staff = role != MemberRole.student
+    url = f"{get_settings().web_app_url.rstrip('/')}/{'teach' if staff else 'institution'}"
+    who = "a teacher" if staff else "a student"
+    about = ("Accepting makes yours a teacher account, for adults who work there. You'll see the course progress and assessment scores of the "
+             "institution's students. You can leave at any time.") if staff else (
+             "Your institution's teachers will see your course progress and assessment scores. They never see your "
+             "MindCare entries, study planner or email address. You can leave at any time.")
     text = (f"{inviter.full_name} invited you to join {inst.name} on IccheGhuri as {who}.\n\n"
-            f"Sign in (or create a free account) with this email address, then open {url} to accept.\n\n"
-            "Your institution's teachers will see your course progress and assessment scores. They never see your "
-            "MindCare entries, study planner or email address. You can leave at any time.")
+            f"Sign in (or create a free account) with this email address, then open {url} to accept.\n\n{about}")
     html = (f"<p>{htmllib.escape(inviter.full_name)} invited you to join <strong>{htmllib.escape(inst.name)}</strong> on IccheGhuri as {who}.</p>"
             f'<p>Sign in (or create a free account) with this email address, then <a href="{url}">open your invites</a> to accept.</p>'
-            "<p>Your institution's teachers will see your course progress and assessment scores. They never see your "
-            "MindCare entries, study planner or email address. You can leave at any time.</p>")
+            f"<p>{htmllib.escape(about)}</p>")
     return Mail(to=email, subject=f"{inst.name} invited you to IccheGhuri", text=text, html=html)
 
 

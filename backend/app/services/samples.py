@@ -15,16 +15,17 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import (
     AIConversation, AIMessage, Assessment, AssessmentResult, Course, LearningProgress, Lesson, Project, ProjectChallenge, Role,
-    SkillRecord, StudentProfile, User,
+    SkillRecord, StudentProfile, TeacherApplication, TeacherProfile, User,
 )
 from app.models.enums import (
-    AssessmentKind, AssessmentTier, ChatRole, EducationLevel, Language, ProgressStatus, ProjectStatus, SkillKind, VerificationStatus,
+    AssessmentKind, AssessmentTier, ChatRole, EducationLevel, Language, ProgressStatus, ProjectStatus, SkillKind, TeacherApplicationStatus, VerificationStatus,
 )
 from app.services.assessment import recommend_level, score_attempt
 from app.services.revenue import DHAKA
 
 SAMPLE_DOMAIN = "people.iccheghuri.invalid"  # samples among real users; guest samples use the guest domain
 SAMPLE_PREFIX = "student-"
+APPLICANT_PREFIX = "teacher-"  # guest mode only: made-up teachers waiting in the guest admin's queue
 
 _S, _C, _U = EducationLevel.school, EducationLevel.college, EducationLevel.university
 # Made-up names: a web search found no real institution called any of these (24 Dec 2026).
@@ -136,6 +137,31 @@ def add_students(db: Session, people: list[Person], *, domain: str, is_guest: bo
                                verification_status=VerificationStatus.unverified, created_at=_moment(now, p.quiet + 1, rng)))
     db.flush()
     return users
+
+
+def application(u: User, level: EducationLevel, position: str, note: str, *, days_ago: int, checked: bool) -> TeacherApplication:
+    """A made-up teacher's application. `checked` = they gave a staff page and confirmed a work email."""
+    at = datetime.now(UTC) - timedelta(days=days_ago, hours=3)
+    site = f"{INSTITUTIONS[level].lower().replace(' ', '-')}.invalid"  # reserved: the link and the address lead nowhere
+    return TeacherApplication(
+        user_id=u.id, status=TeacherApplicationStatus.pending, institution=INSTITUTIONS[level], position=position, note=note,
+        subjects=list(u.teacher_profile.expertise), proof_url=f"https://{site}/teachers", created_at=at, updated_at=at,
+        work_email=f"{u.full_name.lower().replace(' ', '.')}@{site}" if checked else None,
+        work_email_verified_at=at + timedelta(minutes=4) if checked else None)
+
+
+def add_applicants(db: Session, *, domain: str) -> None:
+    for name, level, position, subjects, note, days, checked in (
+        ("Nadia Karim", _C, "Lecturer, ICT", ["Python", "ICT"], "I teach HSC ICT and want to publish my Python notes as a course.", 2, True),
+        ("Mahin Reza", _S, "Assistant teacher, Mathematics", ["Mathematics"], "Our head teacher can confirm by phone.", 0, False),
+    ):
+        u = User(email=f"{APPLICANT_PREFIX}{name.lower().replace(' ', '-')}@{domain}", full_name=name, role=Role.teacher, is_guest=True,
+                 email_verified_at=datetime.now(UTC), created_at=datetime.now(UTC) - timedelta(days=days, hours=4))
+        u.teacher_profile = TeacherProfile(institution=INSTITUTIONS[level], expertise=subjects, is_verified=False)
+        db.add(u)
+        db.flush()
+        db.add(application(u, level, position, note, days_ago=days, checked=checked))
+    db.flush()
 
 
 def _learn(db: Session, u: User, courses: list[list], days: list[int], now: datetime, rng: random.Random) -> None:

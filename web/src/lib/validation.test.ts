@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changePasswordSchema, contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, resetPasswordSchema, zodErrors } from "./validation";
+import { changePasswordSchema, contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, resetPasswordSchema, teacherApplicationSchema, zodErrors } from "./validation";
 
 describe("registerSchema", () => {
   const ok = { full_name: "  Ayesha   Rahman ", email: " Ayesha@Example.com ", password: "secret123", confirm: "secret123" };
@@ -93,5 +93,34 @@ describe("onboarding", () => {
 describe("contactSchema", () => {
   it("validates message length", () => {
     expect(contactSchema.safeParse({ name: "Rina", email: "r@example.com", subject: "Hi", message: "short" }).success).toBe(false);
+  });
+});
+
+describe("teacherApplicationSchema", () => {
+  const ok = {
+    institution: "Padma College", position: "Lecturer", subjects: "Python, ICT, python,", work_email: " Rina@Padma.example.com ", proof_url: "", eiin: "",
+    note: "", is_adult: true,
+  };
+  const errors = (change: object) => {
+    const r = teacherApplicationSchema.safeParse({ ...ok, ...change });
+    return r.success ? {} : zodErrors(r.error);
+  };
+
+  it("cleans subjects and the work email", () => {
+    const r = teacherApplicationSchema.parse(ok);
+    expect(r.subjects).toEqual(["Python", "ICT"]);
+    expect(r.work_email).toBe("rina@padma.example.com");
+  });
+
+  it("needs one thing to check, and refuses what proves nothing", () => {
+    expect(errors({ work_email: "" })).toHaveProperty("evidence");
+    expect(Object.keys(errors({ work_email: "", institution: "" })).sort()).toEqual(["evidence", "institution"]);
+    expect(errors({ work_email: "", eiin: "123456" })).toEqual({});
+    expect(errors({ work_email: "", proof_url: "https://padma.example.com/staff" })).toEqual({});
+    for (const email of ["rina@gmail.com", "rina@yahoo.co.uk", "nope", "rina+x@padma.example.com"]) expect(errors({ work_email: email })).toHaveProperty("work_email");
+    expect(errors({ proof_url: "http://padma.example.com" })).toHaveProperty("proof_url", "Use a full https:// link");
+    expect(errors({ eiin: "12345" })).toHaveProperty("eiin", "An EIIN has 6 digits");
+    expect(errors({ subjects: " , " })).toHaveProperty("subjects", "Add at least one subject");
+    expect(errors({ is_adult: false })).toHaveProperty("is_adult");
   });
 });

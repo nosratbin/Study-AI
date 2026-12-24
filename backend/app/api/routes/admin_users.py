@@ -11,6 +11,7 @@ from app.core.deps import AdminUser, DbSession
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip
 from app.models import AuditLog, ContactMessage, Notification, Role, StudentProfile, TeacherProfile, User
+from app.models.enums import TeacherApplicationStatus
 from app.schemas.phase5 import (
     AdminDashboardOut,
     AnnouncementIn,
@@ -26,6 +27,7 @@ from app.services.guest import audience
 from app.services.notify import notify
 from app.services.opportunities import aware
 from app.services.staff_dashboard import audit_out, build_admin_dashboard, escape_like
+from app.services.teachers import latest, set_role
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -82,15 +84,8 @@ def update_user(user_id: uuid.UUID, body: UserAdminUpdate, request: Request, adm
     revoke = False
     if "role" in changes and changes["role"] != u.role:
         details["role"] = [u.role.value if hasattr(u.role, "value") else u.role, changes["role"].value]
-        u.role = changes["role"]
+        set_role(db, u, changes["role"])
         revoke = True  # new permissions apply from the next sign-in; old sessions end now
-        if u.role == Role.teacher:
-            if not u.teacher_profile:
-                db.add(TeacherProfile(user_id=u.id))
-                db.flush()
-                db.refresh(u)
-            elif "teacher_verified" not in changes:
-                u.teacher_profile.is_verified = False  # a stale verification from an earlier teacher stint doesn't carry over
     if "is_active" in changes and changes["is_active"] != u.is_active:
         details["is_active"] = changes["is_active"]
         u.is_active = changes["is_active"]
@@ -99,11 +94,17 @@ def update_user(user_id: uuid.UUID, body: UserAdminUpdate, request: Request, adm
         if not u.teacher_profile:
             raise ApiError(422, "not_a_teacher", "Only teachers can be verified.")
         if u.teacher_profile.is_verified != changes["teacher_verified"]:
+            waiting = latest(db, u.id)
+            if changes["teacher_verified"] and waiting and waiting.status == TeacherApplicationStatus.pending:
+                raise ApiError(409, "application_waiting", "This teacher has an application waiting. Decide it in Teacher applications, "
+                                                           "so what you checked is recorded.")
             details["teacher_verified"] = changes["teacher_verified"]
             u.teacher_profile.is_verified = changes["teacher_verified"]
             if changes["teacher_verified"]:
-                notify(db, u.id, "Your teacher account is verified", "You can now see student progress, write courses and review projects.",
-                       link="/dashboard")
+                notify(db, u.id, "Your teacher account is verified", "You can now see student progress, write courses and review projects.", link="/dashboard")
+            else:
+                notify(db, u.id, "Your teacher verification was removed", "You can't write courses or review projects for now. You can apply again.",
+                       link="/teach")
     if revoke:
         u.token_version += 1
     if details:

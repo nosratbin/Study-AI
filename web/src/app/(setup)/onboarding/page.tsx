@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import clsx from "clsx";
@@ -238,6 +239,12 @@ function Onboarding() {
             </Button>
           </div>
         </form>
+        {step === 0 && (
+          <p className="mt-6 border-t border-line pt-5 text-center text-sm text-muted">
+            Not a student?{" "}
+            <Link href="/teach" className="font-semibold text-brand-600 hover:underline">I&apos;m a teacher</Link>
+          </p>
+        )}
       </Card>
     </div>
   );

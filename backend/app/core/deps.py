@@ -61,7 +61,7 @@ def _guest_blocked(user: User, path: str) -> bool:
 # The guest admin is shared by anyone who clicks it, so admin reads are denied unless the route shows only guest data,
 # public data or aggregates. A new admin route stays hidden from guests until it is added here.
 _GUEST_ADMIN_READS = (
-    "/api/admin/dashboard", "/api/admin/users", "/api/admin/audit", "/api/admin/opportunities", "/api/admin/skill-records",
+    "/api/admin/dashboard", "/api/admin/users", "/api/admin/teacher-applications", "/api/admin/audit", "/api/admin/opportunities", "/api/admin/skill-records",
     "/api/admin/support-resources", "/api/admin/support-requests", "/api/admin/plans", "/api/admin/products",
     "/api/admin/revenue/", "/api/admin/expenses", "/api/admin/insights",
 )

@@ -55,9 +55,9 @@ export function AdminDashboard() {
       icon: Mail,
     },
     {
-      label: "Teachers to verify",
-      value: queues.teachers_unverified,
-      href: "/admin/users?role=unverified",
+      label: "Teacher applications waiting",
+      value: queues.teacher_applications,
+      href: "/admin/teachers",
       icon: UserCheck,
     },
     {

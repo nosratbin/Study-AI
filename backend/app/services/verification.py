@@ -26,6 +26,10 @@ def _hash(value: str) -> str:
     return hmac.new(get_settings().jwt_secret.encode(), value.encode(), hashlib.sha256).hexdigest()
 
 
+def hash_code(code: str) -> str:
+    return _hash(code)
+
+
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)  # SQLite hands back naive datetimes
 
@@ -104,6 +108,33 @@ def _mail(user: User, code: str, link: str, minutes: int) -> Mail:
       <p style="margin:0 0 24px;font-size:32px;font-weight:bold;letter-spacing:6px">{code}</p>"""
     return Mail(to=user.email, subject=f"{code} is your IccheGhuri verification code", text=text,
                 html=_html(user, body, link, "Verify my email", note))
+
+
+def work_email_mail(user: User, to: str, code: str) -> Mail:
+    """The code that proves a teacher applicant can read the address their institution gave them."""
+    s = get_settings()
+    link = f"{s.web_app_url.rstrip('/')}/teach"
+    lead = "Someone applied for a teacher account on IccheGhuri with this work email. If it was you, enter this code on your application:"
+    note = f"The code works for {s.email_code_minutes} minutes. If you didn't apply, ignore this email and nothing happens."
+    text = f"Hello,\n\n{lead}\n\n{code}\n\n{link}\n\n{note}"
+    body = f"""<p style="margin:0 0 8px;font-size:15px;color:#4b5563">{lead}</p>
+      <p style="margin:0 0 24px;font-size:32px;font-weight:bold;letter-spacing:6px">{code}</p>"""
+    return Mail(to=to, subject=f"{code} is your IccheGhuri work email code", text=text, html=_html(user, body, link, "Open my application", note))
+
+
+def teacher_decision_mail(user: User, approved: bool, reason: str = "") -> Mail:
+    s = get_settings()
+    link = f"{s.web_app_url.rstrip('/')}/{'login' if approved else 'teach'}"
+    if approved:
+        subject, button = "Your IccheGhuri teacher account is verified", "Sign in"
+        lead = "Your teacher account is verified. Sign in again to write courses and review student projects."
+    else:
+        subject, button = "Your IccheGhuri teacher application needs a change", "Open my application"
+        lead = f"We couldn't confirm your teacher application yet. {reason}"
+    note = "You can reply to us through the contact page if something looks wrong."
+    body = f'<p style="margin:0 0 24px;font-size:15px;color:#4b5563">{escape(lead)}</p>'
+    return Mail(to=user.email, subject=subject, text=f"Hi {given_name(user.full_name)},\n\n{lead}\n\n{link}\n\n{note}",
+                html=_html(user, body, link, button, note))
 
 
 def _reset_mail(user: User, link: str, minutes: int) -> Mail:

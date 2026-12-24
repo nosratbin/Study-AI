@@ -202,6 +202,10 @@ class InstitutionMeOut(BaseModel):
     can_manage: bool  # institution teacher/admin (portal access)
 
 
+class AcceptInviteIn(BaseModel):
+    become_teacher: bool = False  # a student account agrees to become a teacher account (staff invites only)
+
+
 class JoinIn(BaseModel):
     code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=4, max_length=20)]
 

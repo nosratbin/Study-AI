@@ -127,13 +127,13 @@ def test_contact_messages_reach_admins(client, db_session):
 def test_verifying_a_teacher_tells_them(client, db_session):
     _, u = teacher(db_session, verified=False)
     admin = staff(db_session)
-    assert client.get("/api/admin/dashboard", headers=admin).json()["queues"]["teachers_unverified"] == 1
     assert [x["id"] for x in client.get("/api/admin/users?teacher_verified=false", headers=admin).json()["items"]] == [str(u.id)]
     for _ in range(2):
         client.patch(f"/api/admin/users/{u.id}", json={"teacher_verified": True}, headers=admin)
     assert client.get("/api/admin/users?teacher_verified=false", headers=admin).json()["total"] == 0
     assert [n.title for n in db_session.query(Notification).filter_by(user_id=u.id)] == ["Your teacher account is verified"]
-    assert client.get("/api/admin/dashboard", headers=admin).json()["queues"]["teachers_unverified"] == 0
+    client.patch(f"/api/admin/users/{u.id}", json={"teacher_verified": False}, headers=admin)
+    assert db_session.query(Notification).filter_by(user_id=u.id, title="Your teacher verification was removed").count() == 1
 
 
 def test_a_support_request_alerts_admins_without_its_content(client, db_session):

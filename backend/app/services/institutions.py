@@ -36,6 +36,7 @@ from app.models.enums import InstitutionStatus, InviteStatus, MemberRole, Progre
 from app.services.billing import add_months, aware
 from app.services.notify import notify
 from app.services.revenue import DHAKA, local_day
+from app.services.teachers import set_role
 
 EMAIL_RE = re.compile(r"^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$")
 _CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I/L
@@ -231,7 +232,7 @@ def _check_can_join(db: Session, user: User, inst: Institution, role: MemberRole
             raise ApiError(409, "seats_full", f"All {lic.seats} seats at {inst.name} are taken. Ask your institution to add seats.")
     elif user.role != Role.teacher:
         raise ApiError(409, "not_a_teacher_account",
-                       "Staff invites need a teacher account. Ask IccheGhuri support to switch your account to a teacher account.")
+                       "Institution staff need a teacher account. Invite them as staff instead, and accepting makes it one.")
 
 
 def add_member(db: Session, user: User, inst: Institution, role: MemberRole, added_by: uuid.UUID | None) -> InstitutionMember:
@@ -260,10 +261,21 @@ def join_with_code(db: Session, user: User, code: str) -> InstitutionMember:
     return m
 
 
-def respond_invite(db: Session, user: User, invite: InstitutionInvite, accept: bool) -> InstitutionInvite:
+def respond_invite(db: Session, user: User, invite: InstitutionInvite, accept: bool, become_teacher: bool = False) -> InstitutionInvite:
+    """`become_teacher`: the person agreed that a staff invite turns their student account into a teacher account. They see this
+    institution's students, and stay unverified: courses and reviews need IccheGhuri's own check."""
     if invite.email != user.email.lower() or invite.status != InviteStatus.pending:
         raise ApiError(404, "invite_not_found", "This invite isn't open any more.")
     if accept:
+        if (invite.role != MemberRole.student and user.role == Role.student and not user.is_guest
+                and invite.institution.status == InstitutionStatus.verified and not membership(db, user.id)):
+            if user.student_profile and user.student_profile.is_minor:
+                raise ApiError(403, "adults_only", "Staff accounts are for adults, and your profile says you are under 18.")
+            if not become_teacher:
+                raise ApiError(409, "confirm_teacher_account", "Accepting turns this into a teacher account. Open the invite on the IccheGhuri "
+                                                               "website to confirm.")
+            set_role(db, user, Role.teacher)
+            user.teacher_profile.institution = invite.institution.name
         add_member(db, user, invite.institution, invite.role, invite.invited_by)
     invite.status = InviteStatus.accepted if accept else InviteStatus.declined
     invite.responded_at = datetime.now(UTC)
@@ -309,8 +321,8 @@ def bulk_invite(db: Session, inst: Institution, emails: list[str], role: MemberR
         if u and role == MemberRole.student and u.role != Role.student:
             skipped.append({"email": email, "reason": "This is a staff account, not a student account"})
             continue
-        if u and role != MemberRole.student and u.role != Role.teacher:
-            skipped.append({"email": email, "reason": "Staff invites need a teacher account"})
+        if u and role != MemberRole.student and u.role == Role.admin:
+            skipped.append({"email": email, "reason": "IccheGhuri admins can't join an institution"})
             continue
         inv = existing.get(email)
         if inv and inv.status == InviteStatus.pending:
@@ -323,7 +335,7 @@ def bulk_invite(db: Session, inst: Institution, emails: list[str], role: MemberR
         if u:
             notify(db, u.id, f"Invitation from {inst.name}",
                    f"{inst.name} invited you to join as {'a student' if role == MemberRole.student else 'staff'}.",
-                   link="/institution")
+                   link="/institution" if role == MemberRole.student or u.role != Role.student else "/teach")
         created.append(email)
     db.commit()
     return {"invited": created, "skipped": skipped}

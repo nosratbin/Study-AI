@@ -849,10 +849,50 @@ export interface AdminDashboard {
     opportunities_pending: number;
     achievements_pending: number;
     projects_submitted: number;
-    teachers_unverified: number;
+    teacher_applications: number;
     messages_open: number;
   };
   recent_audit: AuditEntry[];
+}
+
+// ---------- Teacher applications ----------
+
+export type TeacherApplicationStatus = "pending" | "approved" | "rejected" | "withdrawn";
+
+interface TeacherApplicationFields {
+  id: string;
+  status: TeacherApplicationStatus;
+  institution: string;
+  position: string;
+  subjects: string[];
+  work_email: string | null;
+  work_email_verified: boolean;
+  proof_url: string | null;
+  eiin: string | null;
+  note: string;
+  created_at: string;
+  decided_at: string | null;
+}
+
+/** GET /teacher-application */
+export interface TeacherApplicationState {
+  verified: boolean;
+  blocked: string | null; // why this account can't apply
+  application: (TeacherApplicationFields & { resend_after: number; reason: string | null }) | null;
+}
+
+export type TeacherCheck = "work_email" | "staff_page" | "phone_call" | "vouched";
+
+export interface AdminTeacherApplication extends TeacherApplicationFields {
+  full_name: string;
+  email: string;
+  account_created_at: string;
+  work_email_taken: boolean;
+  vouched_by: string | null;
+  earlier: number;
+  checks: TeacherCheck[];
+  decided_by_name: string | null;
+  decision_note: string | null;
 }
 
 export interface ContactMessage {

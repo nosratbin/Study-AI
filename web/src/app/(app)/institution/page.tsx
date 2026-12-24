@@ -23,7 +23,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
-import { Alert, Button, Field, Input, LoadError, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
+import { Alert, Button, ButtonLink, Field, Input, LoadError, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import { AnimatedBadge } from "@/components/beui/animated-badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/beui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/beui/tabs";
@@ -111,7 +111,11 @@ function Membership() {
                     <span className="text-sm text-muted">{kindLabel(i.institution.kind)} · invited you as {i.role === "student" ? "a student" : i.role === "admin" ? "an admin" : "a teacher"} {timeAgo(i.created_at)}</span>
                   </span>
                   <span className="flex gap-2">
-                    <Button size="sm" loading={busy === `a${i.id}`} onClick={() => act(`a${i.id}`, `/institution/invites/${i.id}/accept`)}>Accept</Button>
+                    {i.role !== "student" && user?.role === "student" ? (
+                      <ButtonLink size="sm" href="/teach">Review</ButtonLink>
+                    ) : (
+                      <Button size="sm" loading={busy === `a${i.id}`} onClick={() => act(`a${i.id}`, `/institution/invites/${i.id}/accept`)}>Accept</Button>
+                    )}
                     <Button size="sm" variant="ghost" loading={busy === `d${i.id}`} onClick={() => act(`d${i.id}`, `/institution/invites/${i.id}/decline`)}>Decline</Button>
                   </span>
                 </li>

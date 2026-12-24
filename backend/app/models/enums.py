@@ -165,6 +165,13 @@ class InstitutionKind(StrEnum):
     other = "other"
 
 
+class TeacherApplicationStatus(StrEnum):
+    pending = "pending"
+    approved = "approved"
+    rejected = "rejected"  # sent back with a reason; the person can apply again
+    withdrawn = "withdrawn"
+
+
 class InstitutionStatus(StrEnum):
     pending = "pending"  # registered, not yet checked by an IccheGhuri admin
     verified = "verified"

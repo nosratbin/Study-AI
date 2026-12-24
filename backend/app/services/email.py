@@ -43,6 +43,8 @@ OUTBOX: list[Mail] = []
 def send(mail: Mail) -> None:
     """Deliver one message. Runs in a background task, so failures are logged, never raised to the request."""
     s = get_settings()
+    if mail.to.endswith(".invalid"):  # made-up people and guests: a real send would only bounce
+        return
     if not s.email_enabled:
         OUTBOX.append(mail)
         del OUTBOX[:-50]

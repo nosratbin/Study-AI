@@ -128,6 +128,10 @@ const SECTIONS: LegalSection[] = [
             <strong>Our team</strong> sees what it needs to run the service, for example to answer a support request.
           </li>
           <li>
+            <strong>If you apply as a teacher</strong>, our admins see what you send (workplace, position, work email, link and EIIN) and
+            use it only to confirm that you teach. We keep the application and our decision with your account.
+          </li>
+          <li>
             <strong>Anyone with your link</strong> can see your skill passport if you choose to share it, and can check a certificate
             you share. You can stop sharing your passport at any time.
           </li>

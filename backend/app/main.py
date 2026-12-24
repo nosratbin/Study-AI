@@ -30,6 +30,7 @@ from app.api.routes import (
     skills,
     students,
     teacher,
+    teacher_applications,
 )
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
@@ -101,6 +102,7 @@ def create_app() -> FastAPI:
     for r in (public.router, auth.router, students.router, courses.router, assessments.router, ai.router, coach.router,
               opportunities.router, google.router, admin.router, projects.router, skills.router, skills.public_router,
               mindcare.router, planner.router, admin_care.router, notifications.router, teacher.router, admin_users.router,
+              teacher_applications.router, teacher_applications.admin_router,
               careers.router, billing.router, billing.admin_router,
               institutions.router, institutions.admin_router, intelligence.router, academies.router, academies.admin_router):
         app.include_router(r, prefix=s.api_prefix)

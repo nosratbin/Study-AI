@@ -29,10 +29,12 @@ from app.models import (
     Role,
     SkillRecord,
     StudentProfile,
-    TeacherProfile,
+    TeacherApplication,
     User,
 )
-from app.models.enums import ChatRole, EducationLevel, ProgressStatus, ProjectStatus, VerificationStatus
+from app.models.enums import (
+    ChatRole, EducationLevel, ProgressStatus, ProjectStatus, TeacherApplicationStatus, VerificationStatus,
+)
 from app.schemas.phase5 import (
     AdminContent,
     AdminDashboardOut,
@@ -336,8 +338,8 @@ def build_admin_dashboard(db: Session, viewer: User) -> AdminDashboardOut:
         achievements_pending=_count(db, select(func.count()).select_from(SkillRecord).join(User, User.id == SkillRecord.user_id).where(
             SkillRecord.verification_status == VerificationStatus.unverified, mine)),
         projects_submitted=_review_queue(db, viewer),
-        teachers_unverified=_count(db, select(func.count()).select_from(TeacherProfile).join(User, User.id == TeacherProfile.user_id).where(
-            User.role == Role.teacher, User.is_active.is_(True), TeacherProfile.is_verified.is_(False), mine)),
+        teacher_applications=_count(db, select(func.count()).select_from(TeacherApplication).join(User, User.id == TeacherApplication.user_id).where(
+            TeacherApplication.status == TeacherApplicationStatus.pending, User.is_active.is_(True), mine)),
         messages_open=0 if viewer.is_guest else _count(db, select(func.count()).select_from(ContactMessage).where(ContactMessage.handled.is_(False))),
     )
     # Guest admins are read-only and must not see real staff actions; real admins see everything.

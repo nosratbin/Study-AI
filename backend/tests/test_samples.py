@@ -50,7 +50,7 @@ def test_samples_fill_the_portals_and_come_out_again(db):
 
     d = build_admin_dashboard(db, admin)
     assert d.stats.students == len(PEOPLE) and d.queues.projects_submitted and d.queues.achievements_pending
-    assert d.queues.teachers_unverified == 1 and d.queues.messages_open == 2
+    assert d.queues.teacher_applications == 1 and d.queues.messages_open == 2
     assert sum(x.count for x in d.signups) == len(PEOPLE) and sum(x.count for x in d.ai_messages)
     t = build_teacher_dashboard(db, teacher)
     assert t.stats.lessons_completed_7d and t.assessments and t.weak_topics

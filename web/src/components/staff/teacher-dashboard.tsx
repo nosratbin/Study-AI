@@ -57,8 +57,8 @@ export function TeacherDashboard() {
       {!stats.verified && (
         <Alert tone="info">
           <span>
-            Your teacher account is waiting for an admin to verify it. Until then you can see these totals, but not student records, course authoring or project
-            reviews.
+            We haven&apos;t confirmed that you teach yet. Student records, course authoring and project reviews open after that.{" "}
+            <Link href="/teach" className="font-semibold underline">Apply or check your application</Link>
           </span>
         </Alert>
       )}

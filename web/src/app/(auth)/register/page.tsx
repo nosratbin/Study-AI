@@ -63,7 +63,7 @@ function RegisterPage() {
         status={status}
         errorMessage={formError}
         serverErrors={serverErrors}
-        footer={<>Teacher or mentor? Accounts are set up by an IccheGhuri admin.</>}
+        footer={<>Do you teach? Create this account first, then choose “I&apos;m a teacher” on the next screen.</>}
       />
       <p className="mt-6 text-center text-sm text-muted">
         Already have an account?{" "}

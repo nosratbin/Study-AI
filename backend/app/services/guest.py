@@ -4,14 +4,14 @@
   They are deleted GUEST_STUDENT_HOURS after creation (checked on each new guest sign-in).
 - Guest teacher and admin are shared accounts and read-only (enforced in core/deps.py).
 - Audience split: guest staff only see guest students, and real staff never see guests (`audience`).
-  A few sample students with progress, a submitted project and a pending achievement give guest staff
-  something to look at. Everything guest-related uses the reserved .invalid domain, so no mail is ever sent.
+  A few sample students with progress, a submitted project and a pending achievement, and two teachers waiting to be
+  verified, give guest staff something to look at. Everything guest-related uses the reserved .invalid domain, so no mail is ever sent.
 """
 
 import secrets
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -87,11 +87,13 @@ def ensure_samples(db: Session) -> None:
     mine = User.email.like(f"{samples.SAMPLE_PREFIX}%@{DOMAIN}")
     newest = db.scalar(select(func.max(User.last_login_at)).where(mine))
     count = db.scalar(select(func.count()).select_from(User).where(mine))
-    if count == len(SAMPLES) and newest and _aware(newest) > _now() - SAMPLES_FRESH:
+    applicants = User.email.like(f"{samples.APPLICANT_PREFIX}%@{DOMAIN}")
+    if count == len(SAMPLES) and db.scalar(select(User.id).where(applicants).limit(1)) and newest and _aware(newest) > _now() - SAMPLES_FRESH:
         return
     try:
         with db.begin_nested():
-            db.execute(delete(User).where(mine))
+            db.execute(delete(User).where(or_(mine, applicants)))
             samples.add_students(db, SAMPLES, domain=DOMAIN, is_guest=True)
+            samples.add_applicants(db, domain=DOMAIN)
     except IntegrityError:
         pass  # another guest signed in at the same moment and created them

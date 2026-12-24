@@ -270,7 +270,7 @@ function StaffCard({ inst, onChange }: { inst: InstitutionDetail; onChange: (d: 
         )}
         <form onSubmit={add} className="space-y-2">
           {error && <Alert>{error}</Alert>}
-          <Field label="Add by email" htmlFor="s-email" hint="Must be a teacher account. Change roles in Users.">
+          <Field label="Add by email" htmlFor="s-email" hint="Must be a teacher account. The institution's admin can invite anyone else from its portal.">
             <Input id="s-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
           <div className="flex gap-2">

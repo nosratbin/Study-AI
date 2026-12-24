@@ -73,6 +73,19 @@ def register(client, email="ayesha@example.com", password="secret123", name="Aye
     return client.post("/api/auth/verify-email", json={"email": email, "code": last_code(email)}, headers=headers)
 
 
+def same_institution(db, *people):
+    """Put these (user, MemberRole) pairs in one verified institution."""
+    from app.models import Institution, InstitutionMember
+    from app.models.enums import InstitutionKind, InstitutionStatus
+
+    inst = Institution(name="Padma College", kind=InstitutionKind.college, status=InstitutionStatus.verified)
+    db.add(inst)
+    db.flush()
+    db.add_all([InstitutionMember(institution_id=inst.id, user_id=u.id, role=role) for u, role in people])
+    db.commit()
+    return inst
+
+
 ONBOARDING = {
     "education_level": "college",
     "institution": "Dhaka College",

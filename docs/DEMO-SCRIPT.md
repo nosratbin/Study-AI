@@ -8,7 +8,7 @@ A 12-minute walkthrough of the live site, https://iccheghuri.tech. It follows on
 - [ ] Check `https://iccheghuri.tech/api/health`. Every integration you plan to show must say configured: database, AI (Groq/Gemini), email, Google.
 - [ ] Prepare three accounts on the live site. Demo `@demo.iccheghuri.local` accounts are blocked in production.
   - **Student**: a fresh email you can open on stage, for the verification code. Or register it the day before and skip step 1.
-  - **Teacher**: a verified teacher (Admin → Users → set role, then verify).
+  - **Teacher**: a verified teacher (apply at `/teach`, then Admin → Teacher applications → approve).
   - **Admin**: your own account, promoted in Supabase with `UPDATE users SET role='admin' WHERE email='…'`.
 - [ ] As the student, finish one lesson and take one assessment ahead of time, so the dashboard, roadmap and passport have data.
 - [ ] Academy final exams are published (24 Dec 2026). To change or withdraw one, use Admin → Revenue → Exam review.
@@ -31,7 +31,7 @@ A 12-minute walkthrough of the live site, https://iccheghuri.tech. It follows on
 | 10 | 8:30 | **Skill Passport** → copy the share link → show it in the private window. | A student can share verified skills with an employer without an account. |
 | 11 | 9:15 | Switch to the **teacher**: Project reviews → score the submission. Back as the student: the passport shows the reviewed project. | Teachers review work. Paid evaluations go first in the queue. |
 | 12 | 10:00 | **Plans & billing** → Student Plus → checkout on the test gateway → invoice. **Academies** → an academy page. | Payments run on a test gateway until a real payment provider is connected. No money moves today. |
-| 13 | 11:00 | Switch to the **admin**: Revenue dashboard (MRR, P&L), Institutions, Verify opportunities, Audit log. | The business runs from here, and every admin action is logged. |
+| 13 | 11:00 | Switch to the **admin**: Teacher applications, Revenue dashboard (MRR, P&L), Institutions, Verify opportunities, Audit log. | Nobody becomes a teacher alone: they give a work email, a staff page or an EIIN, and an admin confirms the job before approving. Every admin action is logged. |
 | 14 | 11:45 | Close on the dashboard. | |
 
 ## If something fails

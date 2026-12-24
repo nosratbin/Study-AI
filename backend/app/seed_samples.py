@@ -23,11 +23,11 @@ from app.models import (
 )
 from app.models.enums import (
     BillingCycle, CouponKind, EducationLevel, ExpenseCategory, InstitutionKind, InstitutionStatus, MemberRole, PartnerKind, PartnerStatus,
-    PaymentProvider, PaymentStatus, SubscriptionStatus,
+    PaymentProvider, PaymentStatus, SubscriptionStatus, TeacherApplicationStatus,
 )
 from app.services import billing
 from app.services.institutions import new_invoice_number, today
-from app.services.samples import INSTITUTIONS, PEOPLE, SAMPLE_DOMAIN, add_students
+from app.services.samples import INSTITUTIONS, PEOPLE, SAMPLE_DOMAIN, add_students, application
 
 VENDORS = {"Hosting": "Jonakpukur Hosting", "AI API usage": "Dhrubotara AI", "Campus posters": "Rongtuli Print"}
 COUPON = "KASHFUL10"
@@ -66,7 +66,12 @@ def remove(db: Session) -> dict[str, int]:
 def add(db: Session) -> dict[str, int]:
     now, rng = datetime.now(UTC), random.Random(1)
     reviewer = _teacher(db, "Farhana Yasmin", verified=True, now=now, days=40)
-    _teacher(db, "Kamrul Islam", verified=False, now=now, days=2)
+    waiting = _teacher(db, "Kamrul Islam", verified=False, now=now, days=2)
+    done = application(reviewer, EducationLevel.college, "Lecturer, ICT", "I teach Python to HSC students.", days_ago=39, checked=True)
+    done.status, done.checks, done.decided_at = TeacherApplicationStatus.approved, ["work_email", "staff_page"], now - timedelta(days=38)
+    done.decision_note = "Listed on the college's staff page, and the work email belongs to the same site."
+    db.add_all([done, application(waiting, EducationLevel.college, "Lecturer, Statistics", "I'd like to publish a short course on data analysis.",
+                                  days_ago=1, checked=True)])
     students = add_students(db, PEOPLE, domain=SAMPLE_DOMAIN, is_guest=False, reviewer=reviewer)
     out = {"people": len(students) + 2, "payments": _payments(db, students, now, rng), "institutions": _institutions(db, students, reviewer, now),
            "draft courses": _drafts(db)}

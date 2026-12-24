@@ -18,6 +18,7 @@ const FILTERS = [
   { value: "announcement.", label: "Announcements" },
   { value: "opportunity.", label: "Opportunities" },
   { value: "skill_record.", label: "Achievements" },
+  { value: "teacher_application.", label: "Teacher applications" },
   { value: "project.", label: "Projects" },
   { value: "support_", label: "MindCare support" },
   { value: "contact_message.", label: "Contact messages" },

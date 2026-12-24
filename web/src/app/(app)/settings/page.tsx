@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Card as MutedCard, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/beui/card";
-import { Alert, Button, Card, Field, Input, Select, Spinner } from "@/components/ui";
+import { Alert, Button, ButtonLink, Card, Field, Input, Select, Spinner } from "@/components/ui";
 import { NameForm, PasswordForm } from "@/components/settings/account-forms";
 import { Combobox } from "@/components/ui/combobox";
 import { api, ApiError } from "@/lib/api";
@@ -116,6 +116,15 @@ export default function SettingsPage() {
         </Card>
       )}
       {user && !isStudent && !sharedGuest && <NameForm key={user.id} name={user.full_name} onSaved={reload} />}
+      {user && !user.is_guest && user.role !== "admin" && (
+        <Card className="flex flex-wrap items-center justify-between gap-3 p-6">
+          <div>
+            <h2 className="font-semibold">{isStudent ? "Do you teach?" : "Teacher verification"}</h2>
+            <p className="mt-1 text-sm text-muted">{isStudent ? "Apply for a teacher account to write courses and review projects." : "See or send your application."}</p>
+          </div>
+          <ButtonLink href="/teach" variant="secondary" size="sm">{isStudent ? "Apply as a teacher" : "Open"}</ButtonLink>
+        </Card>
+      )}
       {user?.has_password && !user.is_guest && <PasswordForm email={user.email} />}
       <MutedCard variant="muted">
         <CardHeader>
