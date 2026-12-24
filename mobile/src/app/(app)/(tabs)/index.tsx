@@ -17,6 +17,7 @@ import { PLANNER_KEY, todayTasksKey, usePlannerSummary, useTodayTasks, useToggle
 import { UNREAD_KEY } from "@/components/notifications/use-notifications";
 import { cn } from "@/lib/cn";
 import { useAuth } from "@/lib/auth";
+import { givenName } from "@/lib/names";
 import { useApiQuery } from "@/lib/query";
 import type { Dashboard, StudyTask } from "@/lib/types";
 import { useColors } from "@/theme/colors";
@@ -86,7 +87,7 @@ export default function HomeScreen() {
   if (!isStudent) {
     return (
       <Screen>
-        <HomeHeader name={user?.full_name.split(" ")[0] ?? null} />
+        <HomeHeader name={givenName(user?.full_name) || null} />
         <View className="px-4">
           <EmptyState icon="desktop-outline" title="Made for students" body="The teacher and admin tools are on the IccheGhuri website." />
         </View>
@@ -96,7 +97,7 @@ export default function HomeScreen() {
 
   const header = (
     <View className="gap-4 pb-3">
-      <HomeHeader name={d?.greeting_name ?? user?.full_name.split(" ")[0] ?? null} />
+      <HomeHeader name={d?.greeting_name ?? (givenName(user?.full_name) || null)} />
 
       <View className="gap-4 px-4">
         {dashboard.isPending ? (

@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.names import short_name
 from app.models import (
     Assessment,
     AssessmentResult,
@@ -138,7 +139,8 @@ def build_passport(db: Session, user: User) -> PassportOut:
         complete, partial = _courses(db, user.id)
     results = db.execute(
         select(AssessmentResult, Assessment.title).join(Assessment, Assessment.id == AssessmentResult.assessment_id)
-        .where(AssessmentResult.user_id == user.id).order_by(AssessmentResult.completed_at.desc()).limit(10)
+        .where(AssessmentResult.user_id == user.id, AssessmentResult.completed_at.is_not(None))  # an open attempt has no score yet
+        .order_by(AssessmentResult.completed_at.desc()).limit(10)
     ).all()
     assessments = [AssessmentSummary(title=t, score=r.score, max_score=r.max_score, recommended_level=r.recommended_level,
                                      completed_at=aware(r.completed_at)) for r, t in results]
@@ -155,17 +157,10 @@ def build_passport(db: Session, user: User) -> PassportOut:
     )
 
 
-# Common Bangladeshi name prefixes: "Md. Karim Hasan" should show as "Karim H.", not "Md. H.".
-HONORIFICS = {"md", "md.", "mohammad", "mohammed", "muhammad", "mohd", "mohd.", "mst", "mst.", "most", "most.", "mosammat", "mosammot", "sk", "sk.", "sheikh"}
-
-
 def display_name(user: User) -> str:
     """Students under 18 appear as first name + last initial on public pages."""
-    parts = user.full_name.split()
-    if not (user.student_profile and user.student_profile.is_minor) or len(parts) < 2:
-        return user.full_name
-    given = [p for p in parts[:-1] if p.lower() not in HONORIFICS] or parts[:1]
-    return f"{given[0]} {parts[-1][0]}."
+    minor = user.student_profile and user.student_profile.is_minor
+    return short_name(user.full_name) if minor else user.full_name
 
 
 def public_passport(db: Session, user: User) -> PublicPassportOut:

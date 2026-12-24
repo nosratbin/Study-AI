@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/vengeance/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { givenName } from "@/lib/names";
 import { levelLabel, type TeacherDashboard as Data } from "@/lib/types";
 
 export function TeacherDashboard() {
@@ -39,7 +40,7 @@ export function TeacherDashboard() {
   const { stats } = data;
   return (
     <div className="space-y-6 animate-fade-up">
-      <PageHeader title={`Hello, ${user?.full_name.split(" ")[0] ?? "teacher"}`} subtitle="How your students are learning this week.">
+      <PageHeader title={`Hello, ${givenName(user?.full_name) || "teacher"}`} subtitle="How your students are learning this week.">
         {stats.verified && (
           <div className="flex gap-2">
             <ButtonLink href="/projects/review" size="sm">

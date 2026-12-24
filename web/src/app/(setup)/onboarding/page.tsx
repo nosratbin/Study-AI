@@ -11,6 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { districtSearch, institutionSearch } from "@/lib/edu-directory";
+import { givenName } from "@/lib/names";
 import { LEVELS, type EducationLevel, type StudentProfile } from "@/lib/types";
 import { isMinor, onboardingSchema, zodErrors } from "@/lib/validation";
 
@@ -122,7 +123,7 @@ function Onboarding() {
 
           {step === 0 && (
             <fieldset className="space-y-4" aria-describedby={errors.education_level ? "level-error" : undefined}>
-              <legend className="text-xl font-bold tracking-tight">Hi {user?.full_name.split(" ")[0]}, what&apos;s your education level?</legend>
+              <legend className="text-xl font-bold tracking-tight">Hi {givenName(user?.full_name)}, what&apos;s your education level?</legend>
               <p className="text-sm text-muted">This shapes your courses, AI Tutor explanations and projects. You can change it later.</p>
               {/* Native radios: arrow keys move between options, and screen readers announce "1 of 3, selected". */}
               {/* The label is stretched over the card, so a click anywhere picks it. The radio is hidden, so the check mark

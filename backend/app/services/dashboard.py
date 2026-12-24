@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.names import given_name
 from app.models import (
     AssessmentResult,
     Course,
@@ -124,7 +125,7 @@ def build_dashboard(db: Session, user: User) -> DashboardOut:
     ) or 0
 
     return DashboardOut(
-        greeting_name=user.full_name.split(" ")[0],
+        greeting_name=given_name(user.full_name),
         education_level=level,
         preferred_language=profile.preferred_language if profile else "en",
         stats=DashboardStats(

@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.names import given_name
 from app.models import EmailVerification, User
 from app.services.email import Mail
 
@@ -108,13 +109,13 @@ def _mail(user: User, code: str, link: str, minutes: int) -> Mail:
 def _reset_mail(user: User, link: str, minutes: int) -> Mail:
     lead = "Someone asked to reset the password of your IccheGhuri account. Choose a new one here:"
     note = f"The link works once, for {minutes} minutes. If this wasn't you, ignore this email and your password stays the same."
-    text = f"Hi {user.full_name.split(' ')[0]},\n\n{lead}\n{link}\n\n{note}"
+    text = f"Hi {given_name(user.full_name)},\n\n{lead}\n{link}\n\n{note}"
     body = f'<p style="margin:0 0 24px;font-size:15px;color:#4b5563">{lead}</p>'
     return Mail(to=user.email, subject="Reset your IccheGhuri password", text=text, html=_html(user, body, link, "Choose a new password", note))
 
 
 def _html(user: User, body: str, link: str, button: str, note: str) -> str:
-    first = escape(user.full_name.split(" ")[0])
+    first = escape(given_name(user.full_name))
     return f"""<!doctype html>
 <html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#172033">
   <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px">

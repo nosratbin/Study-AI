@@ -87,6 +87,7 @@ def test_scoreboard_ranks_everyone_with_capped_points_and_achievements(client, d
 def test_display_names_never_show_full_surnames():
     assert prod.display_name("Ayesha Siddika Rahman") == "Ayesha R."
     assert prod.display_name("Mim") == "Mim"
+    assert prod.display_name("Md. Karim Hasan (sample)") == "Karim H." and prod.display_name("Md. Karim") == "Karim"
 
 
 def test_tasks_sync_to_google_tasks(client, db_session, google, monkeypatch):  # noqa: F811

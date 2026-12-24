@@ -47,6 +47,7 @@ def test_score_from_answer_key_and_no_double_submit(client, db_session):
     a = _by_title(client, "Python Basics")
     attempt = client.post(f"/api/assessments/{a['id']}/start").json()
     key, _ = _key(db_session, a["id"])
+    assert client.get("/api/skills/passport").json()["assessments"] == []  # still open: not a 0% result
     answers = dict(key)
     wrong_q = attempt["questions"][0]["id"]
     answers[wrong_q] = (key[wrong_q] + 1) % 4
@@ -60,6 +61,7 @@ def test_score_from_answer_key_and_no_double_submit(client, db_session):
     assert "python" in res["strengths"]
     again = client.post(f"/api/assessments/attempts/{attempt['attempt_id']}/submit", json={"answers": answers})
     assert again.status_code == 409 and again.json()["error"]["code"] == "already_submitted"
+    assert [x["score"] for x in client.get("/api/skills/passport").json()["assessments"]] == [7]
     assert client.get(f"/api/assessments/results/{res['result_id']}").json()["score"] == 7
     card = _by_title(client, "Python Basics")
     assert card["attempts"] == 1 and card["best_percent"] == 88

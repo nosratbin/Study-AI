@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.names import short_name
 from app.models import AssessmentResult, Certificate, LearningProgress, StudyTask, User, WorkSession
 from app.models.enums import ProgressStatus, Role, TaskStatus
 from app.schemas.growth import dhaka_today
@@ -102,8 +103,7 @@ def week_score(a: Activity, start: date) -> int:
 
 def display_name(full_name: str) -> str:
     """First name and last initial: enough to recognise a classmate, not a full identity."""
-    parts = re.sub(r"\s*\([^)]*\)$", "", full_name).split() or [full_name]  # "Mim Akter (sample)"
-    return parts[0] if len(parts) < 2 else f"{parts[0]} {parts[-1][0]}."
+    return short_name(re.sub(r"\s*\([^)]*\)$", "", full_name)) or full_name  # "Mim Akter (sample)"
 
 
 def leaderboard(db: Session, viewer: User, start: date) -> list[tuple[uuid.UUID, str, int]]:

@@ -10,6 +10,7 @@ import { Alert, BackHandler, Keyboard } from "react-native";
 import { Easing, FadeInLeft, FadeInRight, ReduceMotion } from "react-native-reanimated";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { givenName } from "@/lib/names";
 import type { StudentProfile } from "@/lib/types";
 import { Button, FormError } from "@/components/ui";
 import { celebrate } from "@/components/motion";
@@ -176,7 +177,7 @@ export default function Onboarding() {
     ]);
   }
 
-  const firstName = user?.full_name.split(" ")[0] ?? "";
+  const firstName = givenName(user?.full_name);
   const stepProps = { form, set, errors };
   const entering = (direction === 1 ? FadeInRight : FadeInLeft).duration(220).easing(EASE_OUT).reduceMotion(ReduceMotion.System);
 
