@@ -65,11 +65,11 @@ def remove(db: Session) -> dict[str, int]:
 
 def add(db: Session) -> dict[str, int]:
     now, rng = datetime.now(UTC), random.Random(1)
-    reviewer = _teacher(db, "Farhana Yasmin", verified=True, now=now, days=40)
-    waiting = _teacher(db, "Kamrul Islam", verified=False, now=now, days=2)
-    done = application(reviewer, EducationLevel.college, "Lecturer, ICT", "I teach Python to HSC students.", days_ago=39, checked=True)
+    reviewer = _teacher(db, "Farhana Yasmin", EducationLevel.school, verified=True, now=now, days=40)
+    waiting = _teacher(db, "Kamrul Islam", EducationLevel.college, verified=False, now=now, days=2)
+    done = application(reviewer, EducationLevel.school, "Assistant teacher, ICT", "I teach ICT and Python to Classes 8 to 10.", days_ago=39, checked=True)
     done.status, done.checks, done.decided_at = TeacherApplicationStatus.approved, ["work_email", "staff_page"], now - timedelta(days=38)
-    done.decision_note = "Listed on the college's staff page, and the work email belongs to the same site."
+    done.decision_note = "Listed on the school's staff page, and the work email belongs to the same site."
     db.add_all([done, application(waiting, EducationLevel.college, "Lecturer, Statistics", "I'd like to publish a short course on data analysis.",
                                   days_ago=1, checked=True)])
     students = add_students(db, PEOPLE, domain=SAMPLE_DOMAIN, is_guest=False, reviewer=reviewer)
@@ -99,10 +99,10 @@ def add(db: Session) -> dict[str, int]:
     return out
 
 
-def _teacher(db: Session, name: str, *, verified: bool, now: datetime, days: int) -> User:
+def _teacher(db: Session, name: str, level: EducationLevel, *, verified: bool, now: datetime, days: int) -> User:
     u = User(email=f"{name.lower().replace(' ', '.')}@{SAMPLE_DOMAIN}", full_name=name, role=Role.teacher,
              email_verified_at=now - timedelta(days=days), created_at=now - timedelta(days=days), last_login_at=now - timedelta(days=min(days, 1)))
-    u.teacher_profile = TeacherProfile(institution=INSTITUTIONS[EducationLevel.college], expertise=["Python", "Data Science"], is_verified=verified,
+    u.teacher_profile = TeacherProfile(institution=INSTITUTIONS[level], expertise=["Python", "Data Science"], is_verified=verified,
                                        bio="Teaches Python and data science.")
     db.add(u)
     db.flush()

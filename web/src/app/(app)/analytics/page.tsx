@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { BarChart3, Target } from "lucide-react";
 import { Badge, ButtonLink, Card, EmptyState, LoadError, PageHeader, Progress, Spinner } from "@/components/ui";
+import { topicLabel } from "@/lib/topics";
 import { useApi } from "@/lib/use-api";
 import type { LearningAnalytics } from "@/lib/types";
 
-const topicLabel = (t: string) => t.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const weekLabel = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 export default function AnalyticsPage() {

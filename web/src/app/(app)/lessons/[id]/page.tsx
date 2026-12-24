@@ -9,6 +9,7 @@ import { Markdown } from "@/components/learning/markdown";
 import { SaveLessonToDocs } from "@/components/google/google-actions";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { withoutTitle } from "@/lib/topics";
 import { useApi } from "@/lib/use-api";
 import { levelLabel, type Lesson, type ProgressResult } from "@/lib/types";
 
@@ -87,7 +88,7 @@ export default function LessonPage() {
       </header>
 
       <Card as="article" className="p-5 sm:p-8">
-        <Markdown>{lesson.content_md}</Markdown>
+        <Markdown>{withoutTitle(lesson.content_md, lesson.title)}</Markdown>
       </Card>
 
       <div className="grid gap-3 sm:grid-cols-2">

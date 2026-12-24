@@ -20,7 +20,7 @@ describe("web/.env.example", () => {
     const listed = new Set([...readFileSync(join(WEB, ".env.example"), "utf8").matchAll(/^#?\s*([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]));
     const missing = [...used].filter((name) => !TOOLING.has(name) && !listed.has(name)).sort();
     expect(missing, "Add these to web/.env.example (and to Vercel, see docs/DEPLOYMENT.md)").toEqual([]);
-  });
+  }, 30_000); // reads every source file, which can pass the default 5 s on a busy machine
 
   // Local config must not lag the example; absent in CI.
   it.skipIf(!existsSync(join(WEB, ".env.local")))("has every name in web/.env.local too", () => {

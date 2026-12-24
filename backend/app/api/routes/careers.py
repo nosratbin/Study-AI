@@ -7,12 +7,11 @@ from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from app.core.config import get_settings
 from app.core.deps import DbSession, StudentUser
 from app.core.errors import ApiError
-from app.core.rate_limit import limiter
 from app.models import Career, CareerGoal
 from app.schemas.phase5 import CareerCard, CareerDetail, CareerGoalIn, CareerPlanOut, PlanStep
+from app.services.ai_usage import check_pace, count_use
 from app.services.careers import MAX_GOALS, career_detail, load_evidence, published_careers, ranked_careers
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 
@@ -87,9 +86,8 @@ PLAN_SCHEMA = {
 @router.post("/{slug}/plan", response_model=CareerPlanOut)
 def ai_plan(slug: str, user: StudentUser, db: DbSession, llm: Annotated[LLMProvider, Depends(get_llm)]):
     c = _career(db, slug)
-    s = get_settings()
-    if (wait := limiter.hit(f"ai:{user.id}", s.ai_messages_per_minute, 60)) is not None:
-        raise ApiError(429, "rate_limited", "Please wait a moment before asking again.", headers={"Retry-After": str(int(wait) + 1)})
+    check_pace(user)
+    count_use(db, user, "suggestions")
     detail = career_detail(db, c, load_evidence(db, user))
     p = user.student_profile
     lang = "Bangla" if p and p.preferred_language == "bn" else "English"

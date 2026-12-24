@@ -7,7 +7,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHe
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import { useUnsaved } from "@/lib/use-unsaved";
-import { LEVELS, SKILL_KINDS, formatDay, type Passport, type ShareState, type SkillKind, type SkillRecord } from "@/lib/types";
+import { LEVELS, SKILL_KINDS, formatDay, type Passport, type PassportProject, type ShareState, type SkillKind, type SkillRecord } from "@/lib/types";
 
 export default function PassportPage() {
   const pp = useApi<Passport>("/skills/passport");
@@ -17,6 +17,9 @@ export default function PassportPage() {
   if (!pp.data) return <Spinner />;
   const p = pp.data;
   const level = LEVELS.find((l) => l.value === p.education_level)?.label;
+  // Same rule as public_passport() in the backend.
+  const nothingPublic = !p.courses.length && !p.academies.length && !p.projects.some((x) => x.is_public && x.status !== "draft")
+    && !p.records.some((r) => r.is_public && r.verification_status !== "rejected");
 
   return (
     <div className="space-y-8 animate-fade-up">
@@ -37,7 +40,7 @@ export default function PassportPage() {
         </div>
       </Card>
 
-      <ShareCard share={p.share} isMinor={p.is_minor} onChange={(share) => pp.setData({ ...p, share })} />
+      <ShareCard share={p.share} isMinor={p.is_minor} empty={nothingPublic} onChange={(share) => pp.setData({ ...p, share })} />
 
       <Section title="Courses completed">
         {!p.courses.length && !p.in_progress_courses.length ? (
@@ -106,17 +109,7 @@ export default function PassportPage() {
           <p className="text-sm text-muted">Build one in the <Link href="/projects" className="text-brand-600 hover:underline">Project Lab</Link>.</p>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2">
-            {p.projects.map((pr) => (
-              <li key={pr.id}>
-                <Link href={`/projects/${pr.id}`} className="block h-full rounded-card border border-line bg-card p-5 shadow-card hover:border-brand-200">
-                  <div className="flex flex-wrap gap-2">
-                    {pr.reviewed ? <Badge tone="success"><BadgeCheck className="size-3.5" aria-hidden /> Teacher reviewed</Badge> : <Badge>{pr.status === "draft" ? "Draft" : "Submitted"}</Badge>}
-                    {pr.is_public && <Badge>Public</Badge>}
-                  </div>
-                  <p className="mt-2 font-semibold">{pr.title}</p>
-                </Link>
-              </li>
-            ))}
+            {p.projects.map((pr) => <ProjectItem key={pr.id} pr={pr} onChange={pp.reload} />)}
           </ul>
         )}
       </Section>
@@ -151,7 +144,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   );
 }
 
-function ShareCard({ share, isMinor, onChange }: { share: ShareState; isMinor: boolean; onChange: (s: ShareState) => void }) {
+function ShareCard({ share, isMinor, empty, onChange }: { share: ShareState; isMinor: boolean; empty: boolean; onChange: (s: ShareState) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -200,6 +193,9 @@ function ShareCard({ share, isMinor, onChange }: { share: ShareState; isMinor: b
         </Button>
       </div>
       {error && <Alert>{error}</Alert>}
+      {share.enabled && empty && (
+        <Alert tone="info">Your public page is empty. Finish a course, or tick “Public” on a project or achievement below.</Alert>
+      )}
       {share.enabled && url && (
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input readOnly value={url} aria-label="Public passport link" onFocus={(e) => e.currentTarget.select()} />
@@ -218,12 +214,44 @@ function ShareCard({ share, isMinor, onChange }: { share: ShareState; isMinor: b
                 if (window.confirm("Create a new link? Anyone with the old link will lose access.")) act("rotate", () => api<ShareState>("/skills/passport/share/rotate", { method: "POST" }));
               }}
             >
-              <RefreshCw className="size-4" aria-hidden /> New link
+              <RefreshCw className="size-4" aria-hidden /> New&nbsp;link
             </Button>
           </div>
         </div>
       )}
     </Card>
+  );
+}
+
+function ProjectItem({ pr, onChange }: { pr: PassportProject; onChange: () => void }) {
+  const [busy, setBusy] = useState(false);
+
+  async function setPublic(is_public: boolean) {
+    setBusy(true);
+    try {
+      await api(`/projects/${pr.id}`, { method: "PATCH", body: { is_public } });
+      onChange();
+    } catch (e) {
+      window.alert(e instanceof ApiError ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 rounded-card border border-line bg-card p-5 shadow-card">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {pr.reviewed ? <Badge tone="success"><BadgeCheck className="size-3.5" aria-hidden /> Teacher reviewed</Badge> : <Badge>{pr.status === "draft" ? "Draft" : "Submitted"}</Badge>}
+        {pr.status !== "draft" && (
+          <label className="flex items-center gap-1.5 text-sm">
+            <input type="checkbox" className="size-4 accent-brand-500" checked={pr.is_public} disabled={busy} aria-label={`Show ${pr.title} on the public page`}
+              onChange={(e) => void setPublic(e.target.checked)} />
+            Public
+          </label>
+        )}
+      </div>
+      <Link href={`/projects/${pr.id}`} className="font-semibold hover:text-brand-600 hover:underline">{pr.title}</Link>
+    </li>
   );
 }
 

@@ -7,6 +7,7 @@ import { AnimatedBadge } from "@/components/beui/animated-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/beui/card";
 import { AdminBillingNav } from "@/components/billing/admin-nav";
 import { api, ApiError } from "@/lib/api";
+import { topicLabel } from "@/lib/topics";
 import { useApi } from "@/lib/use-api";
 import type { AdminExam, AdminQuestion } from "@/lib/types";
 
@@ -73,7 +74,7 @@ function ExamCard({ exam: e, onChange }: { exam: AdminExam; onChange: (e: AdminE
           </AnimatedBadge>
         </CardTitle>
         <CardDescription>
-          {exam ? (e.academy_name ? `${e.academy_name} Academy exam` : `Verified certificate · ${e.course_title}`) : `Advanced practice test · ${e.topic.replace(/_/g, " ")}`}
+          {exam ? (e.academy_name ? `${e.academy_name} Academy exam` : `Verified certificate · ${e.course_title}`) : `Advanced practice test · ${topicLabel(e.topic)}`}
           {` · ${e.questions.length} questions`}
           {e.time_limit_min && ` · ${e.time_limit_min} min`}
         </CardDescription>

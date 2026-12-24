@@ -2,9 +2,9 @@
 Google connections, audit and contact tables."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -45,6 +45,17 @@ class AIMessage(IdMixin, TimestampMixin, Base):
     content: Mapped[str] = mapped_column(Text)
     tokens: Mapped[int | None] = mapped_column(Integer)
     sources: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class AIDailyUse(Base):
+    """AI calls that leave no other row (quizzes, coach, suggestions), per person and Bangladesh day. See services/ai_usage.py."""
+
+    __tablename__ = "ai_daily_uses"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    uses: Mapped[int] = mapped_column(Integer)
 
 
 # ---------- Project lab ----------

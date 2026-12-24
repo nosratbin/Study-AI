@@ -11,10 +11,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy import select
 
-from app.core.config import get_settings
 from app.core.deps import DbSession, StudentUser, VerifiedTeacherUser
 from app.core.errors import ApiError
-from app.core.rate_limit import client_ip, limiter
+from app.core.rate_limit import client_ip
 from app.models import AuditLog, Project, ProjectChallenge, User
 from app.models.enums import EducationLevel, ProjectStatus
 from app.schemas.growth import (
@@ -28,6 +27,7 @@ from app.schemas.growth import (
     ReviewIn,
 )
 from app.services import billing, commerce
+from app.services.ai_usage import check_pace, count_use
 from app.services.guest import audience
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 from app.services.notify import notify
@@ -246,9 +246,8 @@ def ai_feedback(project_id: uuid.UUID, user: StudentUser, db: DbSession, llm: An
     p = _own(db, user, project_id)
     if len((p.documentation or "").strip()) < 40:
         raise ApiError(422, "documentation_too_short", "Write a little about your project first, then ask for suggestions.")
-    s = get_settings()
-    if (wait := limiter.hit(f"ai:{user.id}", s.ai_messages_per_minute, 60)) is not None:
-        raise ApiError(429, "rate_limited", "Please wait a moment before asking again.", headers={"Retry-After": str(int(wait) + 1)})
+    check_pace(user)
+    count_use(db, user, "suggestions")
     lang = "Bangla" if user.student_profile and user.student_profile.preferred_language == "bn" else "English"
     level = (p.level or "college").title() if isinstance(p.level, str) else "College"
     detailed = billing.plan_allows(db, user, "detailed_feedback")  # Student Pro

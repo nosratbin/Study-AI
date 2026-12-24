@@ -14,7 +14,6 @@ from sqlalchemy import func, select, update
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
 from app.core.errors import ApiError
-from app.core.rate_limit import limiter
 from app.db.base import utcnow
 from app.models import AIConversation, AIMessage, Course, Lesson, User
 from app.models.enums import ChatRole, Language
@@ -29,6 +28,7 @@ from app.schemas.learning import (
     QuizOut,
     SourceOut,
 )
+from app.services.ai_usage import check_pace, count_use
 from app.services.billing import ai_daily_limit
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 from app.services.rag import retrieve
@@ -36,7 +36,6 @@ from app.services.tutor import QUIZ_SCHEMA, detect_language, quiz_prompt, system
 
 router = APIRouter(prefix="/ai", tags=["ai-tutor"])
 LLM = Annotated[LLMProvider, Depends(get_llm)]
-QUIZZES_PER_DAY = 30
 
 BLOCKED_REPLY = {
     Language.en: "I can't help with that request. If something is worrying you, please talk to a parent, teacher or "
@@ -55,13 +54,9 @@ def _used_today(db, user_id: uuid.UUID) -> int:
 
 
 def _check_limits(db, user: User) -> None:
-    s = get_settings()
     if _used_today(db, user.id) >= ai_daily_limit(db, user):
         raise ApiError(429, "ai_daily_limit", "You've reached today's AI Tutor limit. Please come back tomorrow, or upgrade your plan for more.")
-    wait = limiter.hit(f"ai:{user.id}", s.ai_messages_per_minute, 60)
-    if wait is not None:
-        raise ApiError(429, "rate_limited", "You're sending messages quickly. Please wait a moment.",
-                       headers={"Retry-After": str(int(wait) + 1)})
+    check_pace(user)
 
 
 def _own_conversation(db, user: User, conversation_id: uuid.UUID) -> AIConversation:
@@ -183,8 +178,7 @@ def delete_conversation(conversation_id: uuid.UUID, user: CurrentUser, db: DbSes
 @router.post("/quiz", response_model=QuizOut)
 def generate_quiz(body: QuizIn, user: CurrentUser, db: DbSession, llm: LLM):
     _check_limits(db, user)
-    if limiter.hit(f"ai-quiz-day:{user.id}", QUIZZES_PER_DAY, 86400) is not None:
-        raise ApiError(429, "ai_daily_limit", "You've reached today's practice quiz limit. Please come back tomorrow.")
+    count_use(db, user, "quiz")
     profile = user.student_profile
     level = profile.education_level if profile else None
     language = _language(user, body.language, body.topic)

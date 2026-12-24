@@ -9,6 +9,7 @@ import { Alert, Badge, Button, ButtonLink, Card, LoadError, Progress, Spinner } 
 import StatsCounter from "@/components/vengeance/stats-counter";
 import { CourseCard } from "@/components/learning/course-card";
 import { api, ApiError } from "@/lib/api";
+import { topicLabel } from "@/lib/topics";
 import { useApi } from "@/lib/use-api";
 import { LEVELS, levelLabel, type AssessmentResult, type EducationLevel } from "@/lib/types";
 
@@ -112,12 +113,12 @@ export default function ResultPage() {
             {r.topics.map((t) => (
               <li key={t.topic}>
                 <div className="mb-1.5 flex justify-between text-sm">
-                  <span>{t.topic}</span>
+                  <span>{topicLabel(t.topic)}</span>
                   <span className="text-muted">
                     {t.correct}/{t.total} · <strong className="text-ink">{t.percent}%</strong>
                   </span>
                 </div>
-                <Progress value={t.percent} label={`${t.topic} score`} />
+                <Progress value={t.percent} label={`${topicLabel(t.topic)} score`} />
               </li>
             ))}
           </ul>
@@ -132,7 +133,7 @@ export default function ResultPage() {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {r.strengths.map((s) => (
                   <Badge key={s} tone="success">
-                    {s}
+                    {topicLabel(s)}
                   </Badge>
                 ))}
               </div>
@@ -148,7 +149,7 @@ export default function ResultPage() {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {r.weaknesses.map((s) => (
                   <Badge key={s} className="border-danger/20 bg-danger-50 text-danger">
-                    {s}
+                    {topicLabel(s)}
                   </Badge>
                 ))}
               </div>

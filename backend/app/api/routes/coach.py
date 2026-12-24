@@ -9,14 +9,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
-from app.core.config import get_settings
 from app.core.deps import DbSession, StudentUser
 from app.core.errors import ApiError
-from app.core.rate_limit import limiter
 from app.models import Career, Course, LearningProgress, User
 from app.models.enums import ProgressStatus
 from app.schemas.student import CoachGoal, CoachPlanOut, InterviewFeedback, InterviewIn, InterviewOut
 from app.services import billing
+from app.services.ai_usage import check_pace, count_use
 from app.services.analytics import build_analytics
 from app.services.careers import published_careers
 from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
@@ -24,7 +23,6 @@ from app.services.llm import ChatTurn, LLMProvider, get_llm, parse_json
 router = APIRouter(prefix="/coach", tags=["ai coach"])
 
 QUESTIONS = 5
-DAILY_CALLS = 40  # coach plans and interview turns a day; they don't count as tutor messages
 
 PLAN_SCHEMA = {
     "type": "OBJECT",
@@ -47,11 +45,8 @@ FEEDBACK_SCHEMA = {
 def _pro(db, user: User, flag: str, what: str) -> None:
     if not billing.plan_allows(db, user, flag):
         raise ApiError(403, "plan_required", f"{what} comes with Student Pro.")
-    s = get_settings()
-    if (wait := limiter.hit(f"ai:{user.id}", s.ai_messages_per_minute, 60)) is not None:
-        raise ApiError(429, "rate_limited", "Please wait a moment before asking again.", headers={"Retry-After": str(int(wait) + 1)})
-    if limiter.hit(f"coach-day:{user.id}", DAILY_CALLS, 86_400) is not None:
-        raise ApiError(429, "ai_daily_limit", "You've used today's AI coach allowance. Please come back tomorrow.")
+    check_pace(user)
+    count_use(db, user, "coach")
 
 
 def _lang(user: User) -> str:

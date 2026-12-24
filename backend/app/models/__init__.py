@@ -1,5 +1,6 @@
 from app.models.activity import (
     AIConversation,
+    AIDailyUse,
     AIMessage,
     Application,
     AuditLog,
@@ -42,7 +43,7 @@ from app.models.learning import Assessment, AssessmentQuestion, AssessmentResult
 from app.models.user import EmailVerification, RevokedToken, StudentProfile, TeacherApplication, TeacherProfile, User
 
 __all__ = [
-    "AIConversation", "AIMessage", "Academy", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
+    "AIConversation", "AIDailyUse", "AIMessage", "Academy", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
     "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Entitlement", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
     "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Product", "Project",
     "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask", "WorkSession",

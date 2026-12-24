@@ -58,6 +58,8 @@ function StudentDashboard() {
   const locale = bn ? "bn-BD" : "en-GB";
   const today = new Date(now).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
   const score = data.stats.latest_score_percent;
+  // Right after onboarding there is nothing to come back to: the lesson offered is the first one of a recommended course.
+  const started = data.stats.lessons_completed + data.stats.courses_in_progress + data.stats.assessments_taken > 0;
 
   return (
     <div className="space-y-6">
@@ -65,7 +67,7 @@ function StudentDashboard() {
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wider text-muted">{today}</p>
           <h1 className="mt-1.5 text-[1.75rem] leading-tight font-semibold tracking-[-0.022em] sm:text-[2.0625rem]">
-            {bn ? <span lang="bn">স্বাগতম, {data.greeting_name}!</span> : <>Welcome back, {data.greeting_name}</>}
+            {bn ? <span lang="bn">স্বাগতম, {data.greeting_name}!</span> : <>{started ? "Welcome back" : "Welcome"}, {data.greeting_name}</>}
           </h1>
           <p className="mt-1 text-muted">Here&apos;s where you are on your AI learning journey.</p>
         </div>
@@ -88,8 +90,8 @@ function StudentDashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card style={delay(5)} className="animate-enter shadow-card">
           <CardHeader>
-            <CardTitle as="h2">Continue learning</CardTitle>
-            <CardDescription>Pick up right where you left off.</CardDescription>
+            <CardTitle as="h2">{started ? "Continue learning" : "Start learning"}</CardTitle>
+            <CardDescription>{started ? "Pick up right where you left off." : "A first lesson picked for your level."}</CardDescription>
             <CardAction>
               <SectionLink href="/learn">All courses</SectionLink>
             </CardAction>
@@ -111,7 +113,7 @@ function StudentDashboard() {
                   </span>
                 </span>
                 <span className="hidden items-center gap-1 text-sm font-semibold text-brand-600 sm:inline-flex">
-                  Resume
+                  {started ? "Resume" : "Start"}
                   <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
                 </span>
               </Link>
