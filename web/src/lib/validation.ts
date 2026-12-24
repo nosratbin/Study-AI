@@ -10,12 +10,14 @@ const password = z
 /** Same rule and wording as the backend `reject_alias`: name+tag@domain is another door into one inbox. */
 export const EMAIL_ALIAS_MESSAGE = "Email aliases with + aren't allowed. Use your main email address";
 
+export const nameSchema = z
+  .string()
+  .transform((v) => v.trim().replace(/\s+/g, " "))
+  .pipe(z.string().min(2, "Enter your full name").max(120));
+
 export const registerSchema = z
   .object({
-  full_name: z
-    .string()
-    .transform((v) => v.trim().replace(/\s+/g, " "))
-    .pipe(z.string().min(2, "Enter your full name").max(120)),
+  full_name: nameSchema,
   email: z
     .string()
     .trim()
@@ -26,6 +28,14 @@ export const registerSchema = z
   confirm: z.string().min(1, "Confirm your password"),
 })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
+
+export const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, "Enter your current password"),
+    new_password: password,
+    confirm: z.string().min(1, "Confirm your new password"),
+  })
+  .refine((v) => v.new_password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
 export const loginSchema = z.object({
   email: z.string().trim().pipe(z.email("Enter a valid email address")),

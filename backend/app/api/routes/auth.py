@@ -13,7 +13,8 @@ from app.core.rate_limit import rate_limit
 from app.core.security import create_token, decode_token, hash_password, is_revoked, revoke, verify_password
 from app.models import Role, StudentProfile, User
 from app.schemas.auth import (
-    AuthOut, GoogleIn, GuestIn, LoginIn, RefreshIn, RegisterIn, ResendIn, UserOut, VerificationOut, VerifyCodeIn, VerifyLinkIn, reject_alias,
+    AuthOut, GoogleIn, GuestIn, LoginIn, NameIn, PasswordChangeIn, RefreshIn, RegisterIn, ResendIn, UserOut, VerificationOut, VerifyCodeIn,
+    VerifyLinkIn, reject_alias,
 )
 from app.services import email as mailer
 from app.services import guest as guest_mode
@@ -32,6 +33,7 @@ _DUMMY_HASH = hash_password("not-a-real-password-1")
 def user_out(user: User) -> UserOut:
     out = UserOut.model_validate(user)
     out.onboarding_completed = bool(user.student_profile and user.student_profile.onboarding_completed) or user.role != Role.student
+    out.has_password = bool(user.password_hash)
     return out
 
 
@@ -273,6 +275,29 @@ def logout_all(user: CurrentUser, db: DbSession):
     return _cleared()
 
 
+@router.post("/password", response_model=AuthOut, dependencies=[auth_limit])
+def change_password(body: PasswordChangeIn, user: CurrentUser, request: Request, response: Response, db: DbSession):
+    """Change your own password. Every other session ends; this device gets a new one and stays signed in."""
+    if not user.password_hash:
+        raise ApiError(409, "no_password", "This account signs in with Google, so it has no password to change.")
+    if not verify_password(body.current_password, user.password_hash):
+        # 400, not 401: the session is fine, and clients answer a 401 by refreshing it.
+        message = "Your current password is incorrect."
+        raise ApiError(400, "wrong_password", message, details=[{"field": "current_password", "message": message}])
+    user.password_hash = hash_password(body.new_password)
+    user.token_version += 1
+    db.commit()
+    return issue_session(request, response, user)
+
+
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser):
+    return user_out(user)
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(body: NameIn, user: CurrentUser, db: DbSession):
+    """Your own name, for every role (students also have the wider PATCH /students/profile)."""
+    user.full_name = body.full_name
+    db.commit()
     return user_out(user)

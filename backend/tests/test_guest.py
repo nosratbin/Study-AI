@@ -52,6 +52,10 @@ def test_guest_staff_are_shared_and_read_only(client, db_session):
     assert client.get("/api/teacher/dashboard", headers=h).status_code == 200
     r = client.post("/api/teacher/courses", json={"title": "Guest course", "level": "college"}, headers=h)
     assert r.status_code == 403 and r.json()["error"]["code"] == "guest_read_only"
+    for method, path, body in (("PATCH", "/api/auth/me", {"full_name": "Renamed"}),
+                               ("POST", "/api/auth/password", {"current_password": "x", "new_password": "better456"})):
+        r = client.request(method, path, json=body, headers=h)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "guest_read_only"
     assert client.post("/api/auth/logout", headers=h).status_code in (200, 204)
 
     ha, a = guest(client, "admin")

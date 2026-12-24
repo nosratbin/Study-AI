@@ -162,7 +162,7 @@ function ForecastView({ f }: { f: Forecast }) {
     <>
       <section aria-label="Six-month outlook" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi i={2} label="Revenue, next 6 months" value={f.totals.revenue} note={f.totals.renewal_upside ? `+ ${taka(f.totals.renewal_upside)} if licences renew` : "Recurring plus signed licences"} />
-        <Kpi i={3} label="Expenses, next 6 months" value={f.totals.expenses} note={`${taka(a.expenses_per_month)} a month (3-month average)`} />
+        <Kpi i={3} label="Expenses, next 6 months" value={f.totals.expenses} note={`${taka(a.expenses_per_month)} a month (recent average)`} />
         <Kpi i={4} label="Profit, next 6 months" value={f.totals.profit} note={f.totals.profit < 0 ? "A loss at this pace" : "If the pace holds"} />
         <Kpi i={5} label="MRR change" value={f.totals.mrr_change} note={`Ends near ${taka(f.forecast.at(-1)?.mrr ?? 0)} a month`} />
       </section>
@@ -213,7 +213,7 @@ function ForecastView({ f }: { f: Forecast }) {
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
               <li>Each month keeps {100 - a.monthly_churn}% of student MRR (churn {a.monthly_churn}%) and adds {taka(a.net_new_mrr_per_month)} of new and upgraded MRR{a.based_on_months.length ? `, the average of ${a.based_on_months.join(", ")}` : ""}.</li>
               <li>Institution MRR follows licences already paid; unpaid signed licences count in the month they start. Renewals aren&apos;t counted until signed.</li>
-              <li>Expenses repeat the last three months&apos; average. Based on {f.data_months} month{f.data_months === 1 ? "" : "s"} of paid activity{f.data_months < 3 ? ", so treat it as a rough guide" : ""}.</li>
+              <li>Expenses repeat the average of the last three full months, counted from the first recorded expense. Based on {f.data_months} month{f.data_months === 1 ? "" : "s"} of paid activity{f.data_months < 3 ? ", so treat it as a rough guide" : ""}.</li>
             </ul>
           </div>
         </CardContent>

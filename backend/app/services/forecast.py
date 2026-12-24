@@ -13,7 +13,7 @@ Forecast (explainable, no black box)
 - Institution MRR follows the paid licences already signed (amount / term), so it drops when a licence ends.
 - Revenue = projected student MRR + contracted licence payments due that month. Renewals of licences that end in
   the window are shown separately as upside, never in the base line.
-- Expenses = the average of the last three full months, per category.
+- Expenses = the average of the last three full months, per category. Months before the first recorded expense don't count.
 - The range widens with the month-to-month spread of net new MRR (25% either way while history is thin).
 """
 
@@ -22,6 +22,7 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
+from itertools import dropwhile
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -265,7 +266,7 @@ def forecast(db: Session) -> dict:
     new_subs = statistics.mean(m["new"] + m["reactivated"] for m in used) if used else 0.0
     spread = statistics.pstdev([m["net_new_mrr"] for m in used]) if len(used) >= 2 else None
 
-    exp_months = [h for h in hist if not h["partial"]][-3:]
+    exp_months = list(dropwhile(lambda h: not h["expenses"], (h for h in hist if not h["partial"])))[-3:]
     exp_avg = {c.value: (statistics.mean(h["expenses_by_category"][c.value] for h in exp_months) if exp_months else 0.0)
                for c in ExpenseCategory}
 

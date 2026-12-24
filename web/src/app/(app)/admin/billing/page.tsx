@@ -227,9 +227,9 @@ export default function AdminBillingPage() {
                     </TableCell>
                     <TableCell className="hidden font-mono text-xs text-muted lg:table-cell">{p.tran_id}</TableCell>
                     <TableCell className="text-right whitespace-nowrap">
-                      {p.invoice_id ? <Link href={`/billing/invoices/${p.invoice_id}`} className="font-medium text-brand-600 hover:text-brand-700">View</Link> : <span className="text-muted">—</span>}
+                      {p.invoice_id ? <Link href={`/billing/invoices/${p.invoice_id}`} className="align-middle font-medium text-brand-600 hover:text-brand-700">View</Link> : <span className="text-muted">—</span>}
                       {p.status === "paid" && (
-                        <Button size="sm" variant="ghost" className="ml-1" onClick={() => setRefunding(p)} aria-label={`Refund ${p.tran_id}`}>
+                        <Button size="sm" variant="ghost" className="ml-1 align-middle" onClick={() => setRefunding(p)} aria-label={`Refund ${p.tran_id}`}>
                           <RotateCcw className="size-4" aria-hidden />
                         </Button>
                       )}

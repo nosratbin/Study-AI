@@ -25,21 +25,32 @@ def _check_password(v: str) -> str:
     return v
 
 
-class RegisterIn(BaseModel):
+def _clean_name(v: str) -> str:
+    v = " ".join(v.split())
+    if len(v) < 2:
+        raise ValueError("Name is too short")
+    return v
+
+
+class NameIn(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
+
+    _name = field_validator("full_name")(_clean_name)
+
+
+class RegisterIn(NameIn):
     email: EmailStr
     password: str = Field(min_length=8)
 
     _pw = field_validator("password")(_check_password)
     _alias = field_validator("email")(reject_alias)
 
-    @field_validator("full_name")
-    @classmethod
-    def _strip(cls, v: str) -> str:
-        v = " ".join(v.split())
-        if len(v) < 2:
-            raise ValueError("Name is too short")
-        return v
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8)
+
+    _pw = field_validator("new_password")(_check_password)
 
 
 # Seeded demo accounts (app/seed.py) use this reserved domain so they can never receive mail or exist in the wild.
@@ -107,6 +118,7 @@ class UserOut(BaseModel):
     avatar_url: str | None
     onboarding_completed: bool = False
     is_guest: bool = False
+    has_password: bool = False  # false for Google-only accounts and guests: there is no password to change
     created_at: datetime
 
 

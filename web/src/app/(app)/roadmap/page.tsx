@@ -102,8 +102,8 @@ function Stage({ stage: s, n }: { stage: RoadmapStage; n: number }) {
 
         {s.next_lesson && s.status !== "completed" && (
           <div className="mt-4">
-            <ButtonLink href={`/lessons/${s.next_lesson.lesson_id}`} size="sm" variant={current ? "primary" : "secondary"}>
-              <PlayCircle className="size-4" aria-hidden /> {current ? "Continue" : "Start"}: {s.next_lesson.lesson_title}
+            <ButtonLink href={`/lessons/${s.next_lesson.lesson_id}`} size="sm" variant={current ? "primary" : "secondary"} className="h-auto min-h-9 py-1.5">
+              <PlayCircle className="size-4 shrink-0" aria-hidden /> {current ? "Continue" : "Start"}: {s.next_lesson.lesson_title}
             </ButtonLink>
           </div>
         )}

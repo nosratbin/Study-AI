@@ -130,6 +130,21 @@ def test_forecast_projects_from_churn_and_new_mrr(client, db_session, plans):
     assert len(f["history"]) == 12 and f["history"][-2]["expenses"] in (0, 300)
 
 
+def test_forecast_expenses_skip_months_before_the_first_record(client, db_session, plans):
+    admin = staff(db_session)
+    first = Expense(category=ExpenseCategory.hosting, description="Server", amount=300, incurred_on=month(-2).date())
+    db_session.add(first)
+    db_session.commit()
+
+    def monthly():
+        return client.get("/api/admin/revenue/forecast", headers=admin).json()["assumptions"]["expenses_per_month"]
+
+    assert monthly() == 150  # month -3 had no records yet; month -1 really cost nothing
+    first.incurred_on = month(-1).date()
+    db_session.commit()
+    assert monthly() == 300
+
+
 def test_forecast_with_no_history_is_flat_and_low_confidence(client, db_session, plans):
     admin = staff(db_session)
     f = client.get("/api/admin/revenue/forecast", headers=admin).json()

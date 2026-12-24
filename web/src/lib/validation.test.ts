@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, zodErrors } from "./validation";
+import { changePasswordSchema, contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, zodErrors } from "./validation";
 
 describe("registerSchema", () => {
   const ok = { full_name: "  Ayesha   Rahman ", email: " Ayesha@Example.com ", password: "secret123", confirm: "secret123" };
@@ -30,6 +30,22 @@ describe("registerSchema", () => {
     expect(r.success).toBe(false);
     if (!r.success) expect(zodErrors(r.error).email).toBe(EMAIL_ALIAS_MESSAGE);
     expect(registerSchema.safeParse({ ...ok, email: "a.yesha@example.com" }).success).toBe(true);
+  });
+});
+
+describe("changePasswordSchema", () => {
+  const ok = { current_password: "old", new_password: "better456", confirm: "better456" };
+
+  it("applies the password rules to the new password only", () => {
+    expect(changePasswordSchema.safeParse(ok).success).toBe(true);
+    expect(changePasswordSchema.safeParse({ ...ok, new_password: "lettersonly", confirm: "lettersonly" }).success).toBe(false);
+  });
+
+  it("requires the current password and a matching confirmation", () => {
+    const r = changePasswordSchema.safeParse({ ...ok, current_password: "" });
+    expect(!r.success && zodErrors(r.error).current_password).toBe("Enter your current password");
+    const m = changePasswordSchema.safeParse({ ...ok, confirm: "better457" });
+    expect(!m.success && zodErrors(m.error).confirm).toBe("Passwords don't match");
   });
 });
 

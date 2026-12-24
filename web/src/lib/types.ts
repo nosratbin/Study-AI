@@ -11,6 +11,8 @@ export interface User {
   onboarding_completed: boolean;
   /** A one-click competition guest. Teacher and admin guests are read-only. */
   is_guest?: boolean;
+  /** False for Google-only accounts and guests: there is no password to change. */
+  has_password?: boolean;
   created_at: string;
 }
 

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Card as MutedCard, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/beui/card";
 import { Alert, Button, Card, Field, Input, Select, Spinner } from "@/components/ui";
+import { NameForm, PasswordForm } from "@/components/settings/account-forms";
 import { Combobox } from "@/components/ui/combobox";
 import { api, ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -24,7 +25,10 @@ export default function SettingsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const isStudent = user?.role === "student";
+  // Guest teachers and admins share one read-only account.
+  const sharedGuest = !!user?.is_guest && !isStudent;
 
   useEffect(() => {
     if (!isStudent) return;
@@ -67,7 +71,7 @@ export default function SettingsPage() {
       await reload();
       router.replace("/login");
     } catch (err) {
-      setMsg({ tone: "error", text: err instanceof ApiError ? err.message : "Could not sign out everywhere. Try again." });
+      setSignOutError(err instanceof ApiError ? err.message : "Could not sign out everywhere. Try again.");
     }
   }
 
@@ -114,14 +118,23 @@ export default function SettingsPage() {
           )}
         </Card>
       )}
+      {user && !isStudent && !sharedGuest && <NameForm key={user.id} name={user.full_name} onSaved={reload} />}
+      {user?.has_password && !user.is_guest && <PasswordForm email={user.email} />}
       <MutedCard variant="muted">
         <CardHeader>
           <CardTitle as="h2">Security</CardTitle>
-          <CardDescription>Signed in as {user?.email}. Sign out of every device if you think someone else has access.</CardDescription>
+          <CardDescription>
+            {sharedGuest
+              ? "You're looking around as a guest. This account is shared and read-only, so there is nothing to change here."
+              : <>Signed in as {user?.email}. Sign out of every device if you think someone else has access.</>}
+          </CardDescription>
         </CardHeader>
-        <CardFooter>
-          <Button variant="danger" onClick={onLogoutAll}>Sign out everywhere</Button>
-        </CardFooter>
+        {!sharedGuest && (
+          <CardFooter className="flex-col items-start gap-3">
+            {signOutError && <Alert>{signOutError}</Alert>}
+            <Button variant="danger" onClick={onLogoutAll}>Sign out everywhere</Button>
+          </CardFooter>
+        )}
       </MutedCard>
     </div>
   );

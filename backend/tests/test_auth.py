@@ -314,3 +314,55 @@ def test_demo_accounts_log_in_outside_production_only(client, db_session, monkey
     monkeypatch.setattr(auth_schemas, "get_settings", lambda: SimpleNamespace(environment="production"))
     r = client.post("/api/auth/login", json={"email": "admin@demo.iccheghuri.local", "password": "demo-pass-123"})
     assert r.status_code == 422
+
+
+def test_change_password_ends_other_sessions_and_keeps_this_one(client):
+    register(client)
+    login = {"email": "ayesha@example.com", "password": "secret123"}
+    other = client.post("/api/auth/login", json=login, headers={"X-Client-Type": "mobile"}).json()
+    old_cookie = client.cookies.get(ACCESS_COOKIE)
+    assert client.get("/api/auth/me").json()["has_password"] is True
+
+    r = client.post("/api/auth/password", json={"current_password": "secret123", "new_password": "better456"})
+    assert r.status_code == 200
+    assert r.json()["access_token"] is None  # web still never sees the tokens
+    assert client.get("/api/auth/me").status_code == 200  # this device, on its new cookies
+
+    client.cookies.clear()
+    for stale in (old_cookie, other["access_token"]):
+        assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {stale}"}).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refresh_token": other["refresh_token"]}).status_code == 401
+    assert client.post("/api/auth/login", json=login).status_code == 401
+    assert client.post("/api/auth/login", json={**login, "password": "better456"}).status_code == 200
+
+
+def test_change_password_rejects_a_wrong_or_weak_one(client):
+    register(client)
+    r = client.post("/api/auth/password", json={"current_password": "nope12345", "new_password": "better456"})
+    assert r.status_code == 400  # not 401, which would make the client refresh its session
+    assert r.json()["error"]["details"][0]["field"] == "current_password"
+    r = client.post("/api/auth/password", json={"current_password": "secret123", "new_password": "lettersonly"})
+    assert r.status_code == 422 and r.json()["error"]["details"][0]["field"] == "new_password"
+    assert client.get("/api/auth/me").status_code == 200
+    client.cookies.clear()
+    assert client.post("/api/auth/password", json={"current_password": "secret123", "new_password": "better456"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": "ayesha@example.com", "password": "secret123"}).status_code == 200
+
+
+def test_google_only_account_has_no_password_to_change(client, db_session):
+    register(client)
+    db_session.query(User).one().password_hash = None
+    db_session.commit()
+    assert client.get("/api/auth/me").json()["has_password"] is False
+    r = client.post("/api/auth/password", json={"current_password": "secret123", "new_password": "better456"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "no_password"
+
+
+def test_update_own_name(client, db_session):
+    register(client)
+    db_session.query(User).one().role = Role.teacher
+    db_session.commit()
+    r = client.patch("/api/auth/me", json={"full_name": "  Ayesha   Karim ", "role": "admin"})
+    assert r.status_code == 200
+    assert r.json()["full_name"] == "Ayesha Karim" and r.json()["role"] == "teacher"
+    assert client.patch("/api/auth/me", json={"full_name": "  A  "}).status_code == 422
