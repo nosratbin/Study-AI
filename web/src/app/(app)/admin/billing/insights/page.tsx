@@ -96,8 +96,12 @@ function AiSummary({ data, onNew }: { data: InsightsOut; onNew: () => void }) {
     }
   }
   async function open(id: string) {
-    if (!id) return setPicked(null);
-    setPicked(await api<AiInsight>(`/admin/insights/${id}`));
+    setError(null);
+    try {
+      setPicked(await api<AiInsight>(`/admin/insights/${id}`));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not open that review.");
+    }
   }
 
   return (
@@ -212,7 +216,7 @@ function ForecastView({ f }: { f: Forecast }) {
             <p className="font-medium text-ink">How this is worked out</p>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-muted">
               <li>Each month keeps {100 - a.monthly_churn}% of student MRR (churn {a.monthly_churn}%) and adds {taka(a.net_new_mrr_per_month)} of new and upgraded MRR{a.based_on_months.length ? `, the average of ${a.based_on_months.join(", ")}` : ""}.</li>
-              <li>Institution MRR follows licences already paid; unpaid signed licences count in the month they start. Renewals aren&apos;t counted until signed.</li>
+              <li>Institution MRR follows licences already paid; unpaid signed licences count in the month they start, or next month if already running. Renewals aren&apos;t counted until signed.</li>
               <li>Expenses repeat the average of the last three full months, counted from the first recorded expense. Based on {f.data_months} month{f.data_months === 1 ? "" : "s"} of paid activity{f.data_months < 3 ? ", so treat it as a rough guide" : ""}.</li>
             </ul>
           </div>

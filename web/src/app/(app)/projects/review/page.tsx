@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHe
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { formatDay, type Project } from "@/lib/types";
 import { isNotVerified, NotVerifiedNotice } from "@/components/staff/not-verified";
 
@@ -23,6 +24,7 @@ export default function ReviewQueuePage() {
 function Queue() {
   const q = useApi<Project[]>("/projects/review-queue");
   const [open, setOpen] = useState<string | null>(null);
+  const { touch, clear, leave } = useUnsaved("Discard the review you were writing?");
 
   if (isNotVerified(q.error)) return <NotVerifiedNotice title="Project reviews" />;
   return (
@@ -58,9 +60,9 @@ function Queue() {
                   <p className="mt-2 whitespace-pre-wrap">{p.documentation}</p>
                 </details>
                 {open === p.id ? (
-                  <ReviewForm p={p} onDone={() => { setOpen(null); q.reload(); }} onCancel={() => setOpen(null)} />
+                  <ReviewForm p={p} onTouch={touch} onDone={() => { clear(); setOpen(null); q.reload(); }} onCancel={() => leave() && setOpen(null)} />
                 ) : (
-                  <Button size="sm" onClick={() => setOpen(p.id)}>Write review</Button>
+                  <Button size="sm" onClick={() => leave() && setOpen(p.id)}>Write review</Button>
                 )}
               </Card>
             </li>
@@ -71,7 +73,7 @@ function Queue() {
   );
 }
 
-function ReviewForm({ p, onDone, onCancel }: { p: Project; onDone: () => void; onCancel: () => void }) {
+function ReviewForm({ p, onTouch, onDone, onCancel }: { p: Project; onTouch: () => void; onDone: () => void; onCancel: () => void }) {
   const [feedback, setFeedback] = useState("");
   const [score, setScore] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +84,7 @@ function ReviewForm({ p, onDone, onCancel }: { p: Project; onDone: () => void; o
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setErrors({});
     try {
       await api(`/projects/${p.id}/review`, { method: "POST", body: { feedback, score: score === "" ? null : Number(score) } });
       onDone();
@@ -95,7 +98,7 @@ function ReviewForm({ p, onDone, onCancel }: { p: Project; onDone: () => void; o
   }
 
   return (
-    <form onSubmit={send} className="space-y-4 border-t border-line pt-4">
+    <form onSubmit={send} onChange={onTouch} className="space-y-4 border-t border-line pt-4">
       {error && <Alert>{error}</Alert>}
       <Field label="Feedback" htmlFor={`fb-${p.id}`} error={errors.feedback} hint="What works, what to improve, and one concrete next step.">
         <Textarea id={`fb-${p.id}`} value={feedback} onChange={(e) => setFeedback(e.target.value)} minLength={10} maxLength={5000} required invalid={!!errors.feedback} />

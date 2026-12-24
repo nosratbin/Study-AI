@@ -11,8 +11,8 @@ Subscription movement (per paid payment, by the student's previous paid plan)
 Forecast (explainable, no black box)
 - Student MRR next month = this month x (1 - monthly churn) + average net new MRR of the last three full months.
 - Institution MRR follows the paid licences already signed (amount / term), so it drops when a licence ends.
-- Revenue = projected student MRR + contracted licence payments due that month. Renewals of licences that end in
-  the window are shown separately as upside, never in the base line.
+- Revenue = projected student MRR + contracted licence payments due that month (a running licence still unpaid counts
+  next month). Renewals of licences that end in the window are shown separately as upside, never in the base line.
 - Expenses = the average of the last three full months, per category. Months before the first recorded expense don't count.
 - The range widens with the month-to-month spread of net new MRR (25% either way while history is thin).
 """
@@ -278,7 +278,8 @@ def forecast(db: Session) -> dict:
         paying = paying * (1 - churn) + new_subs
         inst_mrr = _future_institution_mrr(book, m)
         contracted = sum(lic.amount for lic in book.licences
-                         if not lic.paid_at and not lic.canceled_at and month_start(max(lic.starts_on, today)) == m)
+                         if not lic.paid_at and not lic.canceled_at and lic.ends_on >= today
+                         and max(month_start(lic.starts_on), add_month(this, 1)) == m)
         upside = sum(lic.amount for lic in book.licences
                      if lic.paid_at and not lic.canceled_at and month_start(lic.ends_on + timedelta(days=1)) == m
                      and not any(o.renewed_from_id == lic.id and not o.canceled_at for o in book.licences))

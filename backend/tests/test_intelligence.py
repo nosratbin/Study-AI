@@ -152,6 +152,21 @@ def test_forecast_with_no_history_is_flat_and_low_confidence(client, db_session,
     assert all(r["revenue"] == 0 and r["mrr"] == 0 for r in f["forecast"])
 
 
+def test_forecast_counts_a_running_unpaid_licence_once_next_month(client, db_session, plans):
+    admin = staff(db_session)
+    today = datetime.now(DHAKA).date()
+    plan = billing.plan_by_slug(db_session, "pro")
+    inst = Institution(name="Late Payer School")
+    db_session.add(inst)
+    db_session.flush()
+    for amount, start, end in ((6000, -40, 200), (999, -90, -1)):  # still running; ended without ever being paid
+        db_session.add(InstitutionLicense(institution_id=inst.id, plan_id=plan.id, seats=10, amount=amount,
+                                          starts_on=today + timedelta(days=start), ends_on=today + timedelta(days=end)))
+    db_session.commit()
+    f = client.get("/api/admin/revenue/forecast", headers=admin).json()
+    assert [r["contracted_licences"] for r in f["forecast"]] == [6000, 0, 0, 0, 0, 0]
+
+
 # ---------- AI costs ----------
 
 
