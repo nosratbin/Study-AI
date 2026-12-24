@@ -1,6 +1,6 @@
 """Sample students: made-up people with believable learning activity, so staff screens have something to show.
 
-Used for guest staff (services/guest.py) and for the live portals (app/seed_samples.py). Every name ends in "(sample)",
+Used for guest staff (services/guest.py) and for the live portals (app/seed_samples.py). They look like real accounts on screen;
 the addresses use the reserved .invalid domain and there is no password, so nobody can sign in as one of them.
 Test scores are real scores: the sample picks answers and `score_attempt` marks them against the stored keys.
 """
@@ -23,9 +23,12 @@ from app.models.enums import (
 from app.services.assessment import recommend_level, score_attempt
 from app.services.revenue import DHAKA
 
-SAMPLE_DOMAIN = "sample.iccheghuri.invalid"  # samples among real users; guest samples use the guest domain
+SAMPLE_DOMAIN = "people.iccheghuri.invalid"  # samples among real users; guest samples use the guest domain
+SAMPLE_PREFIX = "student-"
 
 _S, _C, _U = EducationLevel.school, EducationLevel.college, EducationLevel.university
+# Made-up names: a web search found no real institution called any of these (24 Dec 2026).
+INSTITUTIONS = {_S: "Nodipar Model School", _C: "Kashbon College", _U: "Surma Valley University"}
 
 
 @dataclass(frozen=True)
@@ -108,11 +111,11 @@ def add_students(db: Session, people: list[Person], *, domain: str, is_guest: bo
     for i, p in enumerate(people):
         rng = random.Random(p.name)  # the same person behaves the same way on every run
         joined, last = _moment(now, p.joined, rng), _moment(now, p.quiet, rng)
-        u = User(email=f"sample-{p.slug}@{domain}".replace("'", ""), full_name=f"{p.name} (sample)", role=Role.student, is_guest=is_guest,
+        u = User(email=f"{SAMPLE_PREFIX}{p.slug}@{domain}", full_name=p.name, role=Role.student, is_guest=is_guest,
                  email_verified_at=joined, last_login_at=last, created_at=joined)
         minor = p.level != _U
         u.student_profile = StudentProfile(
-            education_level=p.level, recommended_level=p.level, institution=f"Sample {p.level.value}", class_or_year=p.year,
+            education_level=p.level, recommended_level=p.level, institution=INSTITUTIONS[p.level], class_or_year=p.year,
             district=p.district, birth_year=now.year - {_S: 14, _C: 17, _U: 21}[p.level], is_minor=minor,
             guardian_consent_at=joined if minor else None, interests=list(p.interests), onboarding_completed=True,
             preferred_language=Language.bn if i % 3 == 1 else Language.en,
@@ -128,8 +131,8 @@ def add_students(db: Session, people: list[Person], *, domain: str, is_guest: bo
             _build_project(db, u, p, [c for c in challenges if c.level == p.level], reviewer, now, rng)
         if p.achievement:
             kind, title = p.achievement
-            db.add(SkillRecord(user_id=u.id, kind=kind, title=f"{title} (sample)", description="Sample achievement waiting for review.",
-                               issued_by=f"Sample {p.level.value}", achieved_on=now - timedelta(days=60 + 9 * i),
+            db.add(SkillRecord(user_id=u.id, kind=kind, title=title, description=f"Added from {INSTITUTIONS[p.level]}.",
+                               issued_by=INSTITUTIONS[p.level], achieved_on=now - timedelta(days=60 + 9 * i),
                                verification_status=VerificationStatus.unverified, created_at=_moment(now, p.quiet + 1, rng)))
     db.flush()
     return users
@@ -180,7 +183,7 @@ def _ask_tutor(db: Session, u: User, days: list[int], now: datetime, rng: random
     for q in asked:
         at = _moment(now, rng.choice(days), rng)
         db.add(AIMessage(conversation_id=conv.id, role=ChatRole.user, content=q, created_at=at))
-        db.add(AIMessage(conversation_id=conv.id, role=ChatRole.assistant, content="Sample reply.", tokens=rng.randint(300, 1100),
+        db.add(AIMessage(conversation_id=conv.id, role=ChatRole.assistant, content="Let's look at that step by step.", tokens=rng.randint(300, 1100),
                          created_at=at + timedelta(seconds=6)))
 
 
@@ -192,11 +195,11 @@ def _build_project(db: Session, u: User, p: Person, challenges: list[ProjectChal
     reviewed = status == ProjectStatus.reviewed
     db.add(Project(
         user_id=u.id, title=c.title if c else "Exam score analysis", level=p.level, challenge_id=c.id if c else None, status=status,
-        description="Sample project, made to show how reviews work.",
+        description="A small project using a public dataset, with notes on what worked and what didn't.",
         documentation="Loaded a small dataset, cleaned the missing values and compared two simple models. The second one was better on the "
-                      "test set, but it still makes mistakes on short answers. Next I would collect more examples. Sample text only.",
-        repo_url="https://github.com/example/sample-project", created_at=sent - timedelta(days=2),
+                      "test set, but it still makes mistakes on short answers. Next I would collect more examples.",
+        repo_url="https://github.com/example/exam-score-analysis", created_at=sent - timedelta(days=2),
         submitted_at=None if status == ProjectStatus.draft else sent,
-        feedback="Sample review: clear steps and an honest note about the limits. Try adding a chart that compares the two models." if reviewed else None,
+        feedback="Clear steps and an honest note about the limits. Try adding a chart that compares the two models." if reviewed else None,
         reviewed_by=reviewer.id if reviewed else None, reviewed_at=min(sent + timedelta(days=1), now) if reviewed else None,
     ))

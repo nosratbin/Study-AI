@@ -22,7 +22,6 @@ from app.services import samples
 
 DOMAIN = "guest.iccheghuri.invalid"
 STUDENT_PREFIX = "guest-s-"
-SAMPLE_PREFIX = "sample-"
 
 STAFF = {
     Role.teacher: ("guest-teacher", "Guest Teacher"),
@@ -85,7 +84,7 @@ def cleanup(db: Session) -> int:
 
 def ensure_samples(db: Session) -> None:
     """Create the sample students, and rebuild them once their activity looks old."""
-    mine = User.email.like(f"{SAMPLE_PREFIX}%@{DOMAIN}")
+    mine = User.email.like(f"{samples.SAMPLE_PREFIX}%@{DOMAIN}")
     newest = db.scalar(select(func.max(User.last_login_at)).where(mine))
     count = db.scalar(select(func.count()).select_from(User).where(mine))
     if count == len(SAMPLES) and newest and _aware(newest) > _now() - SAMPLES_FRESH:

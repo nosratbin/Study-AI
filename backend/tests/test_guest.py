@@ -42,7 +42,7 @@ def test_old_guest_students_are_cleaned_up(client, db_session):
     guest(client, "student")
     db_session.expire_all()
     assert db_session.get(User, u.id) is None
-    assert db_session.query(User).filter(User.email.like("sample-%")).count() == 0  # samples come with staff, not students
+    assert db_session.query(User).filter(User.email.like("student-%")).count() == 0  # samples come with staff, not students
 
 
 def test_guest_staff_are_shared_and_read_only(client, db_session):
@@ -71,13 +71,12 @@ def test_audience_split_between_guests_and_real_users(client, db_session):
 
     ht, _ = guest(client, "teacher")
     rows = client.get("/api/teacher/students", headers=ht).json()
-    names = {r["full_name"] for r in rows}
-    assert len(guest_mode.SAMPLES) <= len(rows) and "Ayesha Rahman" not in names
-    assert all("(sample)" in n or n == "Guest Student" for n in names)
+    names, made_up = {r["full_name"] for r in rows}, {p.name for p in guest_mode.SAMPLES}
     real = db_session.query(User).filter_by(email="ayesha@example.com").one()
+    assert made_up <= names <= made_up | {"Guest Student"} and str(real.id) not in {r["id"] for r in rows}
     assert client.get(f"/api/teacher/students/{real.id}", headers=ht).status_code == 404
     queue = client.get("/api/projects/review-queue", headers=ht).json()
-    assert queue and all("Sample" in p["description"] for p in queue)
+    assert queue and all(p["owner_name"] in made_up for p in queue)
 
     ha, _ = guest(client, "admin")
     users = client.get("/api/admin/users?limit=200", headers=ha).json()["items"]
@@ -85,7 +84,7 @@ def test_audience_split_between_guests_and_real_users(client, db_session):
     assert client.get("/api/admin/audit", headers=ha).json() == []
     assert client.get("/api/admin/dashboard", headers=ha).json()["recent_audit"] == []
     records = client.get("/api/admin/skill-records", headers=ha).json()
-    assert records and all("(sample)" in r["title"] for r in records)
+    assert records and {r["title"] for r in records} <= {p.achievement[1] for p in guest_mode.SAMPLES if p.achievement}
     assert client.get("/api/admin/support-requests", headers=ha).status_code == 200
 
     # Real staff never see guests.

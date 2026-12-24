@@ -1,4 +1,4 @@
-"""Sample data for the portals: it fills the screens, is clearly labelled, and comes out completely."""
+"""Sample data for the portals: it fills the screens, never says "sample", and comes out completely."""
 
 import pytest
 from sqlalchemy import func, select
@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app import seed_samples
 from app.db.base import Base
 from app.db.session import _make_engine
-from app.models import Assessment, AssessmentResult, Certificate, Course, MoodCheckin, Role, SupportRequest, TeacherProfile, User
+from app.models import Assessment, AssessmentResult, Certificate, Course, Lesson, MoodCheckin, Role, SupportRequest, TeacherProfile, User
 from app.seed import seed_assessments, seed_challenges, seed_courses
 from app.seed_plans import seed_plans
 from app.services.assessment import score_attempt
@@ -54,12 +54,17 @@ def test_samples_fill_the_portals_and_come_out_again(db):
     assert sum(x.count for x in d.signups) == len(PEOPLE) and sum(x.count for x in d.ai_messages)
     t = build_teacher_dashboard(db, teacher)
     assert t.stats.lessons_completed_7d and t.assessments and t.weak_topics
-    assert [c.title for c in t.courses if not c.is_published] == ["My first course (sample)"]
+    assert [c.title for c in t.courses if not c.is_published] == ["My first course"]
     k = kpis(db)
     assert k["mrr"] > 0 and k["institutions_active"] == 2 and k["licenses_unpaid"] == 1
 
     people = db.scalars(select(User).where(User.email.like(f"%@{SAMPLE_DOMAIN}"))).all()
-    assert all(u.full_name.endswith("(sample)") and u.password_hash is None for u in people)
+    assert all(u.password_hash is None for u in people)
+    # The owner asked for made-up names instead of the word "sample", in every text column the seed fills.
+    course_content = {"lessons", "assessment_questions", "project_challenges"}  # "sample" is a statistics word there
+    assert not [(t.name, k, v) for t in Base.metadata.sorted_tables if t.name not in course_content
+                for row in db.execute(select(t)).mappings() for k, v in row.items() if isinstance(v, str) and "sample" in v.lower()]
+    assert not db.scalar(select(func.count()).select_from(Lesson).join(Course).where(Course.created_by == teacher.id, Lesson.content_md.ilike("%sample%")))
     for r in db.scalars(select(AssessmentResult)):  # marked from the stored keys, never invented
         questions = db.get_one(Assessment, r.assessment_id).questions
         assert r.score == score_attempt(list(questions), r.answers).score

@@ -103,7 +103,7 @@ def week_score(a: Activity, start: date) -> int:
 
 def display_name(full_name: str) -> str:
     """First name and last initial: enough to recognise a classmate, not a full identity."""
-    return short_name(re.sub(r"\s*\([^)]*\)$", "", full_name)) or full_name  # "Mim Akter (sample)"
+    return short_name(re.sub(r"\s*\([^)]*\)$", "", full_name)) or full_name  # "Mim Akter (CSE)"
 
 
 def leaderboard(db: Session, viewer: User, start: date) -> list[tuple[uuid.UUID, str, int]]:
