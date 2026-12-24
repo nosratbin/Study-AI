@@ -10,6 +10,7 @@ import { OTPInput, type OTPStatus } from "@/components/beui/otp-input";
 import { Alert, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
+import { fresh } from "@/lib/fresh";
 import type { User } from "@/lib/types";
 import { clearPending, readPending, resendCode, type PendingVerification } from "@/lib/verification";
 
@@ -22,7 +23,7 @@ function formatWait(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export default function VerifyEmailPage() {
+function VerifyEmailPage() {
   const { user, loading, verifyEmail, verifyEmailLink } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("start");
@@ -242,3 +243,5 @@ export default function VerifyEmailPage() {
     </Card>
   );
 }
+
+export default fresh(VerifyEmailPage);

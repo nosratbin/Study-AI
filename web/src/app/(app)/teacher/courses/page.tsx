@@ -53,7 +53,7 @@ export default function TeacherCoursesPage() {
         )}
       </PageHeader>
 
-      {creating && <NewCourse onCancel={() => setCreating(false)} />}
+      {creating && <NewCourse onClose={() => setCreating(false)} />}
 
       <Tabs
         value={scope}
@@ -124,7 +124,7 @@ export default function TeacherCoursesPage() {
   );
 }
 
-function NewCourse({ onCancel }: { onCancel: () => void }) {
+function NewCourse({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -151,6 +151,7 @@ function NewCourse({ onCancel }: { onCancel: () => void }) {
           estimated_hours: Number(hours) || 1,
         },
       });
+      onClose(); // the page is kept while the course is open
       router.push(`/teacher/courses/${c.id}`);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -205,7 +206,7 @@ function NewCourse({ onCancel }: { onCancel: () => void }) {
           <Button type="submit" loading={busy}>
             Create draft
           </Button>
-          <Button type="button" variant="ghost" onClick={onCancel} disabled={busy}>
+          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
         </div>

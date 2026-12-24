@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Clock, Send } from "lucide-react";
 import { Card as ChoiceCard, CARD_TARGET_CLASS, CardContent } from "@/components/beui/card";
 import { Alert, Badge, Button, Card, LoadError, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { fresh } from "@/lib/fresh";
 import type { AssessmentResult, Attempt } from "@/lib/types";
 
 const draftKey = (attemptId: string) => `iccheghuri:attempt:${attemptId}`;
@@ -36,7 +37,7 @@ function clearDraft(attemptId: string) {
   }
 }
 
-export default function TakeAssessmentPage() {
+function TakeAssessmentPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -46,6 +47,8 @@ export default function TakeAssessmentPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Counted from the server's seconds_left, so a device with a wrong clock can't end the test early.
+  const [endsAt, setEndsAt] = useState<number | null>(null);
   const started = useRef<string | null>(null);
   const submitted = useRef(false);
 
@@ -54,6 +57,8 @@ export default function TakeAssessmentPage() {
     api<Attempt>(`/assessments/${encodeURIComponent(id)}/start`, { method: "POST" }).then(
       (a) => {
         setAttempt(a);
+        setEndsAt(a.seconds_left === null ? null : Date.now() + a.seconds_left * 1000);
+        setNow(Date.now());
         setAnswers(loadDraft(a.attempt_id)); // resume: answers chosen before a reload
       },
       (e) => setLoadError(e instanceof ApiError ? e : new ApiError(0, "unknown", "Could not start the assessment.")),
@@ -95,8 +100,7 @@ export default function TakeAssessmentPage() {
     [attempt, answers, router],
   );
 
-  const expiresAt = attempt?.expires_at ? new Date(attempt.expires_at).getTime() : null;
-  const left = expiresAt ? Math.max(0, Math.floor((expiresAt - now) / 1000)) : null;
+  const left = endsAt ? Math.max(0, Math.floor((endsAt - now) / 1000)) : null;
 
   const submitRef = useRef(submit);
   useEffect(() => {
@@ -106,14 +110,14 @@ export default function TakeAssessmentPage() {
   // Tick the countdown; when time is up, submit whatever has been answered
   // (the server allows a short grace period for this request).
   useEffect(() => {
-    if (!expiresAt) return;
+    if (!endsAt) return;
     const t = window.setInterval(() => {
       const ts = Date.now();
       setNow(ts);
-      if (ts >= expiresAt) submitRef.current(true);
+      if (ts >= endsAt) submitRef.current(true);
     }, 1000);
     return () => window.clearInterval(t);
-  }, [expiresAt]);
+  }, [endsAt]);
 
   if (loadError) return <LoadError message={loadError.status === 404 ? "This assessment does not exist." : loadError.message} onRetry={start} />;
   if (!attempt) return <Spinner label="Preparing your test…" />;
@@ -231,3 +235,5 @@ export default function TakeAssessmentPage() {
     </div>
   );
 }
+
+export default fresh(TakeAssessmentPage);

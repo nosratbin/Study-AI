@@ -50,7 +50,7 @@ function StudentLab() {
         )}
       </PageHeader>
 
-      {creating && <NewProject onCancel={() => setCreating(false)} />}
+      {creating && <NewProject onClose={() => setCreating(false)} />}
 
       <section aria-labelledby="my-projects" className="space-y-3">
         <h2 id="my-projects" className="text-lg font-semibold">My projects</h2>
@@ -128,7 +128,7 @@ function StudentLab() {
   );
 }
 
-function NewProject({ onCancel }: { onCancel: () => void }) {
+function NewProject({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -140,6 +140,7 @@ function NewProject({ onCancel }: { onCancel: () => void }) {
     setError(null);
     try {
       const p = await api<Project>("/projects", { method: "POST", body: { title } });
+      onClose(); // the page is kept while the project is open
       router.push(`/projects/${p.id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.fieldErrors().title ?? err.message : "Could not create the project.");
@@ -155,7 +156,7 @@ function NewProject({ onCancel }: { onCancel: () => void }) {
         </Field>
         <div className="flex gap-2">
           <Button type="submit" loading={busy}>Create project</Button>
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
         </div>
       </form>
     </Card>

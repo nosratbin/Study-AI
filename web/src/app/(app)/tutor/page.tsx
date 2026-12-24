@@ -65,6 +65,8 @@ export default function TutorPage() {
   // Only messages sent in this visit pop in; history loads still.
   const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
   const pendingSeq = useRef(0);
+  // Goes up whenever another chat is opened, so an answer that arrives late can't land in the wrong one.
+  const view = useRef(0);
   const [query, setQuery] = useState("");
   // Pin to the bottom while loading history and waiting for a reply. When the reply lands, stop following and bring
   // the question to the top instead, so the answer reads from its start rather than its end.
@@ -90,22 +92,27 @@ export default function TutorPage() {
   const remaining = status.data ? Math.max(0, status.data.daily_limit - status.data.used_today) : null;
 
   const openConversation = useCallback(async (id: string) => {
+    const v = ++view.current;
     setFollow(true);
     setActiveId(id);
     setMode("chat");
     setError(null);
     setLoadingMsgs(true);
     try {
-      setMessages(await api<ChatMessage[]>(`/ai/conversations/${id}/messages`));
+      const loaded = await api<ChatMessage[]>(`/ai/conversations/${id}/messages`);
+      if (v === view.current) setMessages(loaded);
     } catch (e) {
+      if (v !== view.current) return;
       setError(e instanceof ApiError ? e.message : "Could not load this conversation.");
       setMessages([]);
     } finally {
-      setLoadingMsgs(false);
+      if (v === view.current) setLoadingMsgs(false);
     }
   }, []);
 
   function newChat() {
+    view.current++;
+    setLoadingMsgs(false);
     setFollow(true);
     setActiveId(null);
     setMessages([]);
@@ -126,7 +133,8 @@ export default function TutorPage() {
 
   async function send(text: string) {
     const message = text.trim();
-    if (!message || sending) return;
+    if (!message || sending || loadingMsgs) return;
+    const v = view.current;
     setError(null);
     setSending(true);
     setFollow(true);
@@ -139,17 +147,18 @@ export default function TutorPage() {
         method: "POST",
         body: { message, conversation_id: activeId, language, lesson_id: lesson?.id ?? null },
       });
+      convs.setData((list) => [res.conversation, ...(list ?? []).filter((c) => c.id !== res.conversation.id)]);
+      status.setData((s) => (s ? { ...s, used_today: s.used_today + 1 } : s));
+      if (v !== view.current) return; // the student opened another chat; the answer waits in the history
       // The saved user message replaces the pending one under the same key, so it doesn't pop in twice.
       setMessages((m) => [...m.filter((x) => x.id !== pending.id), { ...res.user_message, id: pending.id }, res.assistant_message]);
       setFreshIds((s) => new Set(s).add(res.assistant_message.id));
       setFollow(false);
       anchorRef.current = pending.id;
       setActiveId(res.conversation.id);
-      convs.setData((list) => [res.conversation, ...(list ?? []).filter((c) => c.id !== res.conversation.id)]);
-      status.setData((s) => (s ? { ...s, used_today: s.used_today + 1 } : s));
     } catch (e) {
       setMessages((m) => m.filter((x) => x.id !== pending.id));
-      setInput(message);
+      setInput((typed) => typed || message);
       setError(e instanceof ApiError ? e.message : "The tutor could not answer. Please try again.");
     } finally {
       setSending(false);
@@ -286,7 +295,7 @@ export default function TutorPage() {
               <div className="grid flex-1 place-items-center">
                 <Spinner label="Loading conversation…" />
               </div>
-            ) : messages.length === 0 && !sending ? (
+            ) : messages.length === 0 ? (
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
                 <div className="relative mx-auto max-w-xl overflow-hidden rounded-card border border-line p-6 text-center">
                   <BorderBeam size={120} duration={10} colorFrom="#f97316" colorTo="#fdba74" />
@@ -311,7 +320,7 @@ export default function TutorPage() {
             ) : (
               <MessageScroller
                 label="Conversation with the AI Tutor"
-                busy={sending}
+                busy={sending && messages.at(-1)?.role === "user"}
                 followOutput={follow}
                 viewportRef={viewportRef}
                 className="min-h-0 flex-1"
@@ -320,7 +329,7 @@ export default function TutorPage() {
                 {messages.map((m) => (
                   <ChatRow key={m.id} message={m} fresh={freshIds.has(m.id)} />
                 ))}
-                {sending && (
+                {sending && messages.at(-1)?.role === "user" && (
                   <Message from="assistant" animateIn>
                     <MessageAvatar className="bg-brand-50 text-brand-600">
                       <Bot />

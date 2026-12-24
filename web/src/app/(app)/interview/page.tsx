@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mic } from "lucide-react";
 import { Alert, Button, Card, Field, LoadError, PageHeader, Select, Spinner, Textarea } from "@/components/ui";
 import { ProLocked } from "@/components/billing/pro-locked";
@@ -16,6 +16,7 @@ export default function InterviewPage() {
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => () => setError(null), []); // leaving clears the plan lock, so an upgrade shows on return
 
   const selected = slug || careers.data?.[0]?.slug || "";
 
@@ -40,6 +41,7 @@ export default function InterviewPage() {
 
   const started = turns.length > 0;
   const answered = turns.filter((t) => t.role === "student").length;
+  const withAnswer: InterviewTurn[] = [...turns, { role: "student", content: answer.trim() }];
   const feedback = reply?.feedback;
   return (
     <div className="space-y-6 animate-fade-up">
@@ -95,7 +97,7 @@ export default function InterviewPage() {
                 className="space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (answer.trim()) send([...turns, { role: "student", content: answer.trim() }]);
+                  if (answer.trim()) send(withAnswer);
                 }}
               >
                 <Field label="Your answer" htmlFor="answer" hint={`Question ${answered + 1} of 5`}>
@@ -104,7 +106,7 @@ export default function InterviewPage() {
                 <div className="flex flex-wrap gap-3">
                   <Button type="submit" loading={busy}>Send answer</Button>
                   {answered > 0 && (
-                    <Button type="button" variant="secondary" disabled={busy} onClick={() => send(turns.slice(0, -1), true)}>
+                    <Button type="button" variant="secondary" disabled={busy} onClick={() => send(answer.trim() ? withAnswer : turns.slice(0, -1), true)}>
                       Finish and get feedback
                     </Button>
                   )}

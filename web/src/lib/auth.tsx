@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, SESSION_EXPIRED_EVENT } from "./api";
 import { getGoogleIdToken } from "./firebase";
 import type { EducationLevel, Role, User } from "./types";
@@ -19,7 +19,8 @@ interface AuthState {
   loginWithGoogle: () => Promise<User>;
   /** One-click guest visit. Students get a throwaway account; teacher and admin guests are shared and read-only. */
   loginAsGuest: (role: Role, level?: EducationLevel) => Promise<User>;
-  logout: () => Promise<void>;
+  /** Ends the session and loads `to` from scratch, so no page of this account stays in the tab. */
+  logout: (to?: string) => Promise<void>;
   reload: () => Promise<void>;
 }
 
@@ -41,15 +42,30 @@ async function fetchCurrentUser(): Promise<User | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const lastId = useRef<string | null>(null);
+
+  // Next keeps recent pages alive with their state. When someone else signs in to a tab whose session ran out, load
+  // everything again so they don't get the last person's pages. The promise never settles: the page is going away.
+  const signIn = useCallback((u: User): User | Promise<never> => {
+    if (lastId.current && lastId.current !== u.id) {
+      window.location.replace(homeFor(u));
+      return new Promise<never>(() => {});
+    }
+    lastId.current = u.id;
+    setUser(u);
+    return u;
+  }, []);
 
   // A temporary failure (offline, server restart) keeps the current user instead of signing them out.
   const reload = useCallback(async () => {
     try {
-      setUser(await fetchCurrentUser());
+      const u = await fetchCurrentUser();
+      if (u) await signIn(u);
+      else setUser(null);
     } catch {
       /* keep previous state */
     }
-  }, []);
+  }, [signIn]);
 
   useEffect(() => {
     let active = true;
@@ -57,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       fetchCurrentUser().then(
         (u) => {
           if (!active) return;
-          setUser(u);
+          if (u) signIn(u);
           setLoading(false);
         },
         () => {
@@ -73,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
     };
-  }, []);
+  }, [signIn]);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -82,8 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       reload,
       async login(email, password) {
         const r = await api<{ user: User }>("/auth/login", { method: "POST", body: { email, password } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
       async register(full_name, email, password) {
         const r = await api<{ email: string; resend_after: number }>("/auth/register", { method: "POST", body: { full_name, email, password } });
@@ -91,36 +106,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async verifyEmail(email, code) {
         const r = await api<{ user: User }>("/auth/verify-email", { method: "POST", body: { email, code } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
       async verifyEmailLink(token) {
         const r = await api<{ user: User }>("/auth/verify-email/link", { method: "POST", body: { token } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
       async resetPassword(token, new_password) {
         const r = await api<{ user: User }>("/auth/password/reset", { method: "POST", body: { token, new_password } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
       async loginWithGoogle() {
         const id_token = await getGoogleIdToken();
         const r = await api<{ user: User }>("/auth/google", { method: "POST", body: { id_token } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
       async loginAsGuest(role, level) {
         const r = await api<{ user: User }>("/auth/guest", { method: "POST", body: { role, ...(level ? { level } : {}) } });
-        setUser(r.user);
-        return r.user;
+        return signIn(r.user);
       },
-      async logout() {
+      async logout(to = "/login") {
         await api("/auth/logout", { method: "POST" }).catch(() => undefined);
-        setUser(null);
+        window.location.replace(to);
       },
     }),
-    [user, loading, reload],
+    [user, loading, reload, signIn],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

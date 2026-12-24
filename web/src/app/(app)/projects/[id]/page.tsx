@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, ExternalLink, Lock, Sparkles } from "lucide-react";
 import { Alert, Badge, Button, Card, Field, Input, LoadError, Spinner, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { PROJECT_STATUS, formatDay, type AIFeedback, type Entitlement, type Product, type Project } from "@/lib/types";
 import { usePurchase } from "@/components/academies/commerce";
 import { taka } from "@/components/billing/plan-cards";
@@ -35,9 +36,10 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
   const [busy, setBusy] = useState<string | null>(null);
   const [ai, setAi] = useState<AIFeedback | null>(null);
   const locked = project.status === "submitted";
-  const dirty =
-    form.title !== project.title || form.description !== project.description || form.repo_url !== (project.repo_url ?? "") ||
-    form.colab_url !== (project.colab_url ?? "") || form.documentation !== (project.documentation ?? "");
+  // Trimmed, because the server trims: a trailing space isn't an unsaved change.
+  const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => form[k].trim() !== (project[k] ?? "").trim());
+  const { touch, clear } = useUnsaved("Leave without saving your project?");
+  useEffect(() => (dirty ? touch() : clear()), [dirty, touch, clear]);
 
   function set<K extends keyof typeof form>(k: K, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -69,7 +71,7 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
 
   async function submit() {
     await run("submit", async () => {
-      if (dirty) await save();
+      if (dirty) onChange(await save());
       return api<Project>(`/projects/${project.id}/submit`, { method: "POST" });
     }, "Submitted. A teacher will review it and leave feedback here.");
   }
@@ -93,6 +95,7 @@ function Editor({ project, onChange }: { project: Project; onChange: (p: Project
       if (dirty) onChange(await save());
       setAi(await api<AIFeedback>(`/projects/${project.id}/ai-feedback`, { method: "POST" }));
     } catch (e) {
+      if (e instanceof ApiError) setErrors(e.fieldErrors());
       setMsg({ tone: "error", text: e instanceof ApiError ? e.message : "AI suggestions are unavailable right now." });
     } finally {
       setBusy(null);

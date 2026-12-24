@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { Card as MutedCard, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/beui/card";
 import { Alert, Button, Card, Field, Input, Select, Spinner } from "@/components/ui";
@@ -13,7 +12,6 @@ import { LEVELS, type EducationLevel, type Language, type StudentProfile } from 
 
 export default function SettingsPage() {
   const { user, reload } = useAuth();
-  const router = useRouter();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [form, setForm] = useState({ full_name: user?.full_name ?? "", education_level: "" as EducationLevel | "", preferred_language: "en" as Language, institution: "", class_or_year: "", district: "" });
   // The page can render before auth resolves, so fill the name once the user arrives.
@@ -68,8 +66,7 @@ export default function SettingsPage() {
   async function onLogoutAll() {
     try {
       await api("/auth/logout-all", { method: "POST" });
-      await reload();
-      router.replace("/login");
+      window.location.replace("/login"); // a full load, so nothing of this account stays in the tab
     } catch (err) {
       setSignOutError(err instanceof ApiError ? err.message : "Could not sign out everywhere. Try again.");
     }

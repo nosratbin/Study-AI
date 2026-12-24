@@ -14,13 +14,14 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useBusy } from "@/lib/use-busy";
 import type { BillingCycle, BillingMe, Checkout, Entitlement, Payment, Plan, Quote } from "@/lib/types";
 
 export default function BillingPage() {
   const me = useApi<BillingMe>("/billing/me");
   const plans = useApi<Plan[]>("/plans");
   const [cycle, setCycle] = useState<BillingCycle>("monthly");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useBusy<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [coupon, setCoupon] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<Record<string, Quote>>({});
@@ -253,7 +254,7 @@ function PaymentResult({ onSettled }: { onSettled: () => void }) {
   if (p.status === "paid")
     return (
       <Alert tone="success">
-        Payment of {taka(p.amount)} received. You&apos;re on {p.plan_name}.{" "}
+        Payment of {taka(p.amount)} received. {p.billing_cycle ? <>You&apos;re on {p.plan_name}</> : <>{p.plan_name} is yours</>}.{" "}
         {p.invoice_id && <Link href={`/billing/invoices/${p.invoice_id}`} className="font-medium underline">View invoice</Link>}{" "}
         <button type="button" onClick={dismiss} className="ml-1 text-sm underline">Dismiss</button>
       </Alert>

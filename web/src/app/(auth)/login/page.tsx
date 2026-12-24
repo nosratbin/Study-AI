@@ -10,6 +10,7 @@ import { SignInForm, type SignInErrors, type SignInValues } from "@/components/b
 import { Alert, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
+import { fresh } from "@/lib/fresh";
 import { loginSchema, zodErrors } from "@/lib/validation";
 import { rememberPending } from "@/lib/verification";
 
@@ -18,7 +19,7 @@ const validate = (values: SignInValues): SignInErrors => {
   return parsed.success ? {} : zodErrors(parsed.error);
 };
 
-export default function LoginPage() {
+function LoginPage() {
   const { user, loading, login } = useAuth();
   const router = useRouter();
   const [status, setStatus] = useState<ButtonState>("idle");
@@ -41,6 +42,7 @@ export default function LoginPage() {
         // Right password, unverified email: the API has sent a fresh code. Carry the address over without the URL.
         const d = err.details?.[0];
         rememberPending(typeof d?.email === "string" ? d.email : values.email.trim().toLowerCase(), Number(d?.resend_after) || 60);
+        setStatus("idle"); // Back returns to this form
         router.push("/verify-email");
         return;
       }
@@ -69,3 +71,5 @@ export default function LoginPage() {
     </Card>
   );
 }
+
+export default fresh(LoginPage);

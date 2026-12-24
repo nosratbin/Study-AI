@@ -26,7 +26,8 @@ export default function ChallengePage() {
       router.push(`/projects/${p.id}`);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not start the project.");
-      setBusy(false);
+    } finally {
+      setBusy(false); // the page is kept while the project is open
     }
   }
 

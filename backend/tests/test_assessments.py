@@ -40,6 +40,7 @@ def test_list_puts_placement_first_and_never_leaks_keys(client, db_session):
     body = start.text
     assert "correct_option" not in body and "explanation" not in body
     assert len(start.json()["questions"]) == 8 and start.json()["expires_at"]
+    assert 0 <= a["time_limit_min"] * 60 - start.json()["seconds_left"] < 60  # the countdown never relies on the device clock
 
 
 def test_score_from_answer_key_and_no_double_submit(client, db_session):

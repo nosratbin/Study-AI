@@ -148,6 +148,7 @@ class AttemptOut(BaseModel):
     is_demo: bool
     started_at: datetime
     expires_at: datetime | None
+    seconds_left: int | None  # for the countdown: the device's own clock can be wrong
     questions: list[QuestionOut]
 
 

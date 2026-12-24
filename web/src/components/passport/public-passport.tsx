@@ -149,7 +149,7 @@ export function PublicPassportView() {
       )}
 
       <p className="text-xs text-muted">
-        &quot;Verified&quot; means a IccheGhuri admin checked the evidence. &quot;Self-reported&quot; items were added by the student and have not been
+        &quot;Verified&quot; means an IccheGhuri admin checked the evidence. &quot;Self-reported&quot; items were added by the student and have not been
         checked.
       </p>
     </div>

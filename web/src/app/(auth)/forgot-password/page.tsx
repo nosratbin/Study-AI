@@ -7,9 +7,10 @@ import { StatefulButton, type ButtonState } from "@/components/beui/button/state
 import { Input } from "@/components/beui/input";
 import { Alert, Card } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
+import { fresh } from "@/lib/fresh";
 import { emailSchema } from "@/lib/validation";
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");
@@ -92,3 +93,5 @@ export default function ForgotPasswordPage() {
     </Card>
   );
 }
+
+export default fresh(ForgotPasswordPage);

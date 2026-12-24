@@ -1,39 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Briefcase, Compass, Star } from "lucide-react";
 import { Badge, Card, LoadError, PageHeader } from "@/components/ui";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/vengeance/empty";
 import { Progress } from "@/components/vengeance/progress";
 import { Skeleton } from "@/components/vengeance/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/vengeance/tabs";
-import { api, ApiError } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 import type { CareerCard } from "@/lib/types";
 
 export default function CareersPage() {
-  const [careers, setCareers] = useState<CareerCard[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: careers, error, reload } = useApi<CareerCard[]>("/careers");
   const [field, setField] = useState("all");
 
-  const fetchData = useCallback(
-    () => api<CareerCard[]>("/careers").then(setCareers, (e) => setError(e instanceof ApiError ? e.message : "Could not load careers.")),
-    [],
-  );
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  if (error)
-    return (
-      <LoadError
-        message={error}
-        onRetry={() => {
-          setError(null);
-          fetchData();
-        }}
-      />
-    );
+  if (error) return <LoadError message={error.message} onRetry={reload} />;
 
   const fields = careers ? [...new Set(careers.map((c) => c.field))].sort() : [];
   const goals = careers?.filter((c) => c.is_goal) ?? [];

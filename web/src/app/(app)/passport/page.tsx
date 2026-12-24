@@ -6,6 +6,7 @@ import { Award, BadgeCheck, Copy, ExternalLink, Medal, Plus, RefreshCw, Trash2 }
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHeader, Progress, Select, Spinner, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { LEVELS, SKILL_KINDS, formatDay, type Passport, type ShareState, type SkillKind, type SkillRecord } from "@/lib/types";
 
 export default function PassportPage() {
@@ -125,7 +126,7 @@ export default function PassportPage() {
         action={!adding && <Button size="sm" variant="secondary" onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden /> Add</Button>}
       >
         <p className="text-sm text-muted">
-          Awards, competitions, volunteering and more. They show as <strong>self-reported</strong> until a IccheGhuri admin checks your evidence link.
+          Awards, competitions, volunteering and more. They show as <strong>self-reported</strong> until an IccheGhuri admin checks your evidence link.
         </p>
         {adding && <RecordForm onCancel={() => setAdding(false)} onSaved={() => { setAdding(false); pp.reload(); }} />}
         {p.records.length > 0 && (
@@ -289,12 +290,17 @@ function RecordForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: () =
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof form, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
+  const unsaved = useUnsaved("Discard this achievement?");
+  const set = (k: keyof typeof form, v: string | boolean) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    unsaved.touch();
+  };
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setErrors({});
     try {
       await api("/skills/records", {
         method: "POST",
@@ -303,6 +309,7 @@ function RecordForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: () =
           evidence_url: form.evidence_url.trim() || null, description: form.description.trim() || null, is_public: form.is_public,
         },
       });
+      unsaved.clear();
       onSaved();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -345,7 +352,7 @@ function RecordForm({ onCancel, onSaved }: { onCancel: () => void; onSaved: () =
         </label>
         <div className="flex gap-2">
           <Button type="submit" loading={busy}><Medal className="size-4" aria-hidden /> Save achievement</Button>
-          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button type="button" variant="ghost" onClick={() => unsaved.leave() && onCancel()}>Cancel</Button>
         </div>
       </form>
     </Card>

@@ -139,7 +139,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const pathname = path.startsWith("/admin/partners") ? "/admin/institutions" : path; // a tab of Institutions, not a nav item
   const { user, logout } = useAuth();
-  const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);
   const nav = forRole(NAV, user?.role);
   const bottom = forRole(BOTTOM, user?.role);
@@ -155,11 +154,6 @@ export function AppShell({ children }: { children: ReactNode }) {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-
-  async function onLogout() {
-    await logout();
-    router.replace("/login");
-  }
 
   return (
     <div className="flex min-h-screen">
@@ -190,7 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <p className="truncate text-xs capitalize text-muted">{user?.role}</p>
             </div>
             <ThemeToggle />
-            <button onClick={onLogout} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-ink" aria-label="Log out">
+            <button onClick={() => logout()} className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-ink" aria-label="Log out">
               <LogOut className="size-4" />
             </button>
           </div>
@@ -205,7 +199,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-1">
             <NotificationBell />
             <ThemeToggle className="size-10" />
-            <button onClick={onLogout} className="grid size-10 place-items-center rounded-lg text-muted" aria-label="Log out">
+            <button onClick={() => logout()} className="grid size-10 place-items-center rounded-lg text-muted" aria-label="Log out">
               <LogOut className="size-5" />
             </button>
           </div>

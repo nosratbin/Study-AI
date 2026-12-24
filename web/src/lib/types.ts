@@ -214,6 +214,7 @@ export interface Attempt {
   is_demo: boolean;
   started_at: string;
   expires_at: string | null;
+  seconds_left: number | null;
   questions: Question[];
 }
 

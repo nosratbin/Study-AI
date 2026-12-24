@@ -127,9 +127,11 @@ def start_attempt(assessment_id: uuid.UUID, user: StudentUser, db: DbSession):
                                    topic_breakdown={})
         db.add(attempt)
     db.commit()
+    expires = _expires_at(a, attempt)
     return AttemptOut(
         attempt_id=str(attempt.id), assessment_id=str(a.id), title=a.title, topic=a.topic, is_placement=a.is_placement,
-        is_demo=a.is_demo, started_at=_aware(attempt.created_at), expires_at=_expires_at(a, attempt),
+        is_demo=a.is_demo, started_at=_aware(attempt.created_at), expires_at=expires,
+        seconds_left=max(0, int((expires - datetime.now(UTC)).total_seconds())) if expires else None,
         questions=[QuestionOut(id=str(q.id), prompt=q.prompt, options=q.options, topic_tag=q.topic_tag) for q in a.questions],
     )
 

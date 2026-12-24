@@ -96,6 +96,7 @@ function Onboarding() {
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Could not save your profile.");
       if (err instanceof ApiError) setErrors(err.fieldErrors());
+    } finally {
       setBusy(false);
     }
   }

@@ -168,6 +168,7 @@ function ApplicationTracker({ o, onChange }: { o: Opportunity; onChange: (a: Tra
   }
 
   async function remove() {
+    if (o.application?.notes && !window.confirm("Stop tracking? Your notes will be deleted.")) return;
     setBusy(true);
     setMsg(null);
     try {

@@ -10,6 +10,7 @@ import { SignUpForm, type SignUpErrors, type SignUpValues } from "@/components/b
 import { Alert, Card } from "@/components/ui";
 import { ApiError } from "@/lib/api";
 import { homeFor, useAuth } from "@/lib/auth";
+import { fresh } from "@/lib/fresh";
 import { registerSchema, zodErrors } from "@/lib/validation";
 
 const validate = (values: SignUpValues): SignUpErrors => {
@@ -17,7 +18,7 @@ const validate = (values: SignUpValues): SignUpErrors => {
   return parsed.success ? {} : zodErrors(parsed.error);
 };
 
-export default function RegisterPage() {
+function RegisterPage() {
   const { user, loading, register } = useAuth();
   const router = useRouter();
   const [status, setStatus] = useState<ButtonState>("idle");
@@ -35,7 +36,7 @@ export default function RegisterPage() {
     setStatus("loading");
     try {
       await register(full_name, email, password);
-      setStatus("success");
+      setStatus("idle"); // Back returns to this form
       router.push("/verify-email");
     } catch (err) {
       setStatus("error");
@@ -74,3 +75,5 @@ export default function RegisterPage() {
     </Card>
   );
 }
+
+export default fresh(RegisterPage);

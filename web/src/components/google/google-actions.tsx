@@ -6,6 +6,7 @@ import { CalendarPlus, ExternalLink, FileText } from "lucide-react";
 import { Alert, Button, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useBusy } from "@/lib/use-busy";
 import type { GoogleDoc, GoogleEvent, GoogleFeature, GoogleStatus } from "@/lib/types";
 
 const NEXT_KEY = "iccheghuri:google-next";
@@ -47,7 +48,7 @@ function errorMessage(e: unknown) {
 
 /** Shown instead of an action when Google isn't set up yet for this student. */
 function NeedsGoogle({ status, feature, next }: { status: GoogleStatus; feature: GoogleFeature; next: string }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy(false);
   const [error, setError] = useState<string | null>(null);
   const name = feature === "drive" ? "Google Drive" : "Google Calendar";
   if (!status.configured) return <p className="text-sm text-muted">{name} integration isn&apos;t available yet.</p>;

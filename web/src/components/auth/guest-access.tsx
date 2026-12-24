@@ -75,14 +75,8 @@ export function GuestAccess() {
 /** Shown at the top of every app page during a guest visit. In the page flow, not sticky, so it never covers content. */
 export function GuestNotice() {
   const { user, logout } = useAuth();
-  const router = useRouter();
   if (!user?.is_guest) return null;
   const readOnly = user.role !== "student";
-
-  async function signUp() {
-    await logout();
-    router.push("/register");
-  }
 
   return (
     <div role="status" className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
@@ -92,7 +86,7 @@ export function GuestNotice() {
           ? "You can look around but not change anything. The students you see are samples."
           : "This account and its data are deleted within a day."}
       </p>
-      <button type="button" onClick={signUp} className="font-semibold text-brand-600 hover:underline">
+      <button type="button" onClick={() => logout("/register")} className="font-semibold text-brand-600 hover:underline">
         Create a free account
       </button>
     </div>

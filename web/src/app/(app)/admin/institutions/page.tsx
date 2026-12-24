@@ -117,7 +117,7 @@ export default function InstitutionsPage() {
       </Card>
 
       {creating && (
-        <CreateDialog onClose={() => setCreating(false)} onSaved={(d) => router.push(`/admin/institutions/${d.id}`)} />
+        <CreateDialog onClose={() => setCreating(false)} onSaved={(d) => { setCreating(false); router.push(`/admin/institutions/${d.id}`); }} />
       )}
     </div>
   );

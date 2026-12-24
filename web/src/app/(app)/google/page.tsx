@@ -8,6 +8,7 @@ import { Alert, Button, Card, Field, Input, LoadError, PageHeader, Select, Spinn
 import { clearGoogleNext, peekGoogleNext, startGoogleConnect } from "@/components/google/google-actions";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useBusy } from "@/lib/use-busy";
 import type { GoogleEvent, GoogleFeature, GoogleStatus } from "@/lib/types";
 
 const CALLBACK_ERRORS: Record<string, string> = {
@@ -46,7 +47,7 @@ const FEATURE_NAMES: Record<string, string> = { drive: "Google Drive", calendar:
 export default function GooglePage() {
   const params = useSearchParams();
   const status = useApi<GoogleStatus>("/google/status");
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useBusy<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const connected = params.get("connected") === "1";
   const [next] = useState(() => (connected ? peekGoogleNext() : null));

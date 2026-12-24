@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Mic } from "lucide-react";
 import { Alert, Button, ButtonLink, Card, PageHeader } from "@/components/ui";
@@ -12,6 +12,7 @@ export default function CoachPage() {
   const [plan, setPlan] = useState<CoachPlan | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => () => setError(null), []); // leaving clears the plan lock, so an upgrade shows on return
 
   async function makePlan() {
     setBusy(true);

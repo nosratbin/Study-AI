@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,7 +22,7 @@ import { Digits } from "@/components/obsidian/digits";
 import { CourseCard } from "@/components/learning/course-card";
 import { AdminDashboard } from "@/components/staff/admin-dashboard";
 import { TeacherDashboard } from "@/components/staff/teacher-dashboard";
-import { api, ApiError } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 import { useAuth } from "@/lib/auth";
 import { LEVELS, type Dashboard } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -38,33 +38,15 @@ export default function DashboardPage() {
 const delay = (i: number): CSSProperties => ({ animationDelay: `${i * 70}ms` });
 
 function StudentDashboard() {
-  const [data, setData] = useState<Dashboard | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, reload } = useApi<Dashboard>("/students/dashboard");
   // Read the clock once per visit so "in 3 days" stays stable across re-renders.
   const [now] = useState(() => Date.now());
-
-  const fetchData = useCallback(
-    () =>
-      api<Dashboard>("/students/dashboard").then(setData, (e) =>
-        setError(e instanceof ApiError ? e.message : "Could not load your dashboard."),
-      ),
-    [],
-  );
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const load = () => {
-    setError(null);
-    fetchData();
-  };
 
   if (error)
     return (
       <div className="space-y-4">
-        <Alert>{error}</Alert>
-        <Button variant="secondary" onClick={load}>
+        <Alert>{error.message}</Alert>
+        <Button variant="secondary" onClick={reload}>
           <RefreshCw className="size-4" /> Try again
         </Button>
       </div>

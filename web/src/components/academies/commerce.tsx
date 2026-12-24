@@ -7,11 +7,12 @@ import { Alert, Badge, Button, ButtonLink, Card } from "@/components/ui";
 import { taka } from "@/components/billing/plan-cards";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useBusy } from "@/lib/use-busy";
 import { COMPETENCY_LABELS, type Competency, type ExamInfo, type ProductAccess, type Verification } from "@/lib/types";
 
 /** Start a one-off purchase and send the browser to the checkout (the test gateway page). */
 export function usePurchase() {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useBusy(false);
   const [error, setError] = useState<string | null>(null);
   async function buy(productSlug: string, target?: string) {
     setBusy(true);

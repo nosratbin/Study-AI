@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, CalendarClock, CheckCircle2, Circle, GraduationCap, Sparkles, Star, Trophy } from "lucide-react";
 import { Alert, Badge, Button, Card, LoadError, Textarea } from "@/components/ui";
 import { Markdown } from "@/components/learning/markdown";
 import { Progress } from "@/components/vengeance/progress";
 import { Skeleton } from "@/components/vengeance/skeleton";
 import { api, ApiError } from "@/lib/api";
+import { useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import { formatDay, levelLabel, type CareerDetail, type CareerPlan } from "@/lib/types";
 
@@ -19,27 +20,9 @@ export default function CareerPage() {
 }
 
 function CareerView({ slug }: { slug: string }) {
-  const [c, setC] = useState<CareerDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data: c, error, reload, setData: setC } = useApi<CareerDetail>(`/careers/${slug}`);
 
-  const fetchData = useCallback(
-    () => api<CareerDetail>(`/careers/${slug}`).then(setC, (e) => setError(e instanceof ApiError ? e.message : "Could not load this career.")),
-    [slug],
-  );
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  if (error)
-    return (
-      <LoadError
-        message={error}
-        onRetry={() => {
-          setError(null);
-          fetchData();
-        }}
-      />
-    );
+  if (error) return <LoadError message={error.message} onRetry={reload} />;
   if (!c)
     return (
       <div className="space-y-4">
