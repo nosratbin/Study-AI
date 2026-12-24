@@ -7,6 +7,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHe
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useUnsaved } from "@/lib/use-unsaved";
 import {
   CATEGORY_OPTIONS,
   LEVELS,
@@ -47,8 +48,10 @@ function AdminOpportunities() {
   const list = useApi<AdminOpportunity[]>(`/admin/opportunities${filter === "all" ? "" : `?status=${filter}`}`);
   const [editing, setEditing] = useState<AdminOpportunity | "new" | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const unsaved = useUnsaved("Discard what you typed in the open form?");
 
   function saved(o: AdminOpportunity) {
+    unsaved.clear();
     setEditing(null);
     setReviewing(o.verification_status === "verified" ? null : o.id);
     if (filter !== "unverified" && filter !== "all") setFilter("unverified");
@@ -69,7 +72,13 @@ function AdminOpportunities() {
       </PageHeader>
 
       {editing && (
-        <Editor key={editing === "new" ? "new" : editing.id} initial={editing === "new" ? null : editing} onCancel={() => setEditing(null)} onSaved={saved} />
+        <Editor
+          key={editing === "new" ? "new" : editing.id}
+          initial={editing === "new" ? null : editing}
+          onChange={unsaved.touch}
+          onCancel={() => unsaved.leave() && setEditing(null)}
+          onSaved={saved}
+        />
       )}
 
       <div role="group" aria-label="Filter by status" className="flex gap-1 overflow-x-auto rounded-xl bg-surface p-1 sm:inline-flex">
@@ -131,6 +140,7 @@ function AdminOpportunities() {
                       size="sm"
                       variant="secondary"
                       onClick={() => {
+                        if (!unsaved.leave()) return;
                         setReviewing(null);
                         setEditing(o);
                       }}
@@ -245,7 +255,17 @@ function toDhaka(iso: string | null): { date: string; time: string } {
   };
 }
 
-function Editor({ initial, onCancel, onSaved }: { initial: AdminOpportunity | null; onCancel: () => void; onSaved: (o: AdminOpportunity) => void }) {
+function Editor({
+  initial,
+  onChange,
+  onCancel,
+  onSaved,
+}: {
+  initial: AdminOpportunity | null;
+  onChange: () => void;
+  onCancel: () => void;
+  onSaved: (o: AdminOpportunity) => void;
+}) {
   const dl = toDhaka(initial?.deadline ?? null);
   const [f, setF] = useState({
     title: initial?.title ?? "",
@@ -323,10 +343,10 @@ function Editor({ initial, onCancel, onSaved }: { initial: AdminOpportunity | nu
         <p className="mt-1 text-sm text-danger">Saving changes hides this from students until someone verifies it again.</p>
       )}
       <p className="mt-1 text-sm text-muted">Copy details exactly from the official source. Never guess a deadline; leave it empty if not announced.</p>
-      <form onSubmit={submit} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
+      <form onSubmit={submit} onChange={onChange} noValidate className="mt-4 grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Field label="Title" htmlFor="o-title" error={errors.title}>
-            <Input id="o-title" value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={250} invalid={!!errors.title} />
+            <Input id="o-title" value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={250} invalid={!!errors.title} autoFocus className="scroll-mt-40" />
           </Field>
         </div>
         <Field label="Provider" htmlFor="o-provider" error={errors.provider}>

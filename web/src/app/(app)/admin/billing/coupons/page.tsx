@@ -105,13 +105,16 @@ export default function CouponsPage() {
 
 function CouponRow({ coupon: c, onChange }: { coupon: Coupon; onChange: () => void }) {
   const [active, setActive] = useState(c.is_active);
+  const [error, setError] = useState<string | null>(null);
   async function toggle(v: boolean) {
     setActive(v);
+    setError(null);
     try {
       await api(`/admin/coupons/${c.id}`, { method: "PATCH", body: { is_active: v } });
       onChange();
-    } catch {
+    } catch (e) {
       setActive(!v);
+      setError(e instanceof ApiError ? e.message : "Could not change the coupon.");
     }
   }
   const valid = c.starts_at || c.ends_at
@@ -130,7 +133,10 @@ function CouponRow({ coupon: c, onChange }: { coupon: Coupon; onChange: () => vo
       <TableCell className="hidden text-muted lg:table-cell">{valid}</TableCell>
       <TableCell className="text-right tabular-nums">{c.redemptions}{c.max_redemptions ? ` / ${c.max_redemptions}` : ""}</TableCell>
       <TableCell className="text-right tabular-nums">{taka(c.discount_total)}</TableCell>
-      <TableCell><Switch checked={active} onCheckedChange={toggle} aria-label={`${c.code} active`} /></TableCell>
+      <TableCell>
+        <Switch checked={active} onCheckedChange={toggle} aria-label={`${c.code} active`} />
+        {error && <p role="alert" className="mt-1 text-xs whitespace-normal text-danger">{error}</p>}
+      </TableCell>
     </TableRow>
   );
 }
@@ -138,11 +144,15 @@ function CouponRow({ coupon: c, onChange }: { coupon: Coupon; onChange: () => vo
 function GrantRow({ grant: g, onChange }: { grant: Scholarship; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function revoke() {
     setBusy(true);
+    setError(null);
     try {
       await api(`/admin/scholarships/${g.id}/revoke`, { method: "POST" });
       onChange();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not revoke the scholarship.");
     } finally {
       setBusy(false);
       setConfirm(false);
@@ -168,6 +178,7 @@ function GrantRow({ grant: g, onChange }: { grant: Scholarship; onChange: () => 
         ) : (
           <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>Revoke</Button>
         ))}
+        {error && <p role="alert" className="text-xs whitespace-normal text-danger">{error}</p>}
       </TableCell>
     </TableRow>
   );

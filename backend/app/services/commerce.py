@@ -54,8 +54,9 @@ def academy_product(db: Session, academy: Academy) -> Product | None:
 
 
 def entitlement(db: Session, user: User, product: Product, target: str = "") -> Entitlement | None:
-    return db.scalar(select(Entitlement).where(Entitlement.user_id == user.id, Entitlement.product_id == product.id,
-                                               Entitlement.target == target, Entitlement.revoked_at.is_(None)))
+    """What the student bought and can still use. A project evaluation is used up by its review, so a revised project can buy another."""
+    return db.scalar(select(Entitlement).where(Entitlement.user_id == user.id, Entitlement.product_id == product.id, Entitlement.target == target,
+                                               Entitlement.revoked_at.is_(None), Entitlement.used_at.is_(None)))
 
 
 def plan_includes(db: Session, user: User, product: Product, plan: SubscriptionPlan | None = None) -> bool:

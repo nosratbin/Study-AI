@@ -299,11 +299,15 @@ function Stat({ i, icon: Icon, label, value, suffix, note }: { i: number; icon: 
 function Overview({ o, qs, isAdmin, onCode }: { o: PortalOverview; qs: string; isAdmin: boolean; onCode: (o: PortalOverview) => void }) {
   const [copied, setCopied] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const l = o.license;
   async function rotate() {
     setRotating(true);
+    setError(null);
     try {
       onCode(await api<PortalOverview>(`/institution/portal/join-code${qs}`, { method: "POST" }));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not make a new code.");
     } finally {
       setRotating(false);
     }
@@ -356,7 +360,7 @@ function Overview({ o, qs, isAdmin, onCode }: { o: PortalOverview; qs: string; i
               <span className="font-mono text-xl font-semibold tracking-[0.2em] text-ink">{code ?? "—"}</span>
               {code && (
                 <span className="flex gap-1">
-                  <Button size="sm" variant="ghost" aria-label="Copy code" onClick={() => { navigator.clipboard?.writeText(o.join_code!); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
+                  <Button size="sm" variant="ghost" aria-label="Copy code" onClick={() => { navigator.clipboard?.writeText(o.join_code!).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => setError("Couldn't copy. Select the code and copy it.")); }}>
                     {copied ? <Check className="size-4 text-success" aria-hidden /> : <Copy className="size-4" aria-hidden />}
                   </Button>
                   {isAdmin && (
@@ -367,6 +371,7 @@ function Overview({ o, qs, isAdmin, onCode }: { o: PortalOverview; qs: string; i
                 </span>
               )}
             </CardContent>
+            {error && <CardContent><Alert>{error}</Alert></CardContent>}
           </Card>
         </div>
       </div>
@@ -416,14 +421,24 @@ function Students({ qs, isAdmin, institutionId, onChange }: { qs: string; isAdmi
   const rows = useApi<PortalStudentRow[]>(`/institution/portal/students${qs}`);
   const [q, setQ] = useState("");
   const [removing, setRemoving] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const list = (rows.data ?? []).filter((r) => !q.trim() || `${r.full_name} ${r.class_or_year ?? ""}`.toLowerCase().includes(q.trim().toLowerCase()));
   const detail = (id: string) => `/institution/students/${id}${institutionId ? `?id=${institutionId}` : ""}`;
 
   async function remove(id: string) {
-    await api(`/institution/portal/members/${id}${qs}`, { method: "DELETE" });
-    setRemoving(null);
-    rows.reload();
-    onChange();
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/institution/portal/members/${id}${qs}`, { method: "DELETE" });
+      rows.reload();
+      onChange();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not remove the student.");
+    } finally {
+      setBusy(false);
+      setRemoving(null);
+    }
   }
 
   return (
@@ -439,6 +454,7 @@ function Students({ qs, isAdmin, institutionId, onChange }: { qs: string; isAdmi
         </CardAction>
       </CardHeader>
       <CardContent>
+        {error && <div className="mb-3"><Alert>{error}</Alert></div>}
         {rows.error ? (
           <LoadError message={rows.error.message} onRetry={rows.reload} />
         ) : !rows.data ? (
@@ -474,7 +490,7 @@ function Students({ qs, isAdmin, institutionId, onChange }: { qs: string; isAdmi
                     <TableCell className="text-right whitespace-nowrap">
                       {removing === r.id ? (
                         <>
-                          <Button size="sm" variant="danger" onClick={() => remove(r.id)}>Remove</Button>
+                          <Button size="sm" variant="danger" loading={busy} onClick={() => remove(r.id)}>Remove</Button>
                           <Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>Keep</Button>
                         </>
                       ) : (
@@ -497,6 +513,7 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
   const [f, setF] = useState({ course_id: "", due_on: "", note: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const assigned = new Set(assignments.map((a) => a.course_id));
   const options = (courses.data ?? []).filter((c) => c.is_published && !assigned.has(c.id));
 
@@ -514,9 +531,15 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
       setSaving(false);
     }
   }
-  async function remove(id: string) {
-    await api(`/institution/portal/assignments/${id}${qs}`, { method: "DELETE" });
-    onChange();
+  async function remove(a: InstitutionAssignment) {
+    if (!window.confirm(`Unassign ${a.course_title}? Students keep their progress.`)) return;
+    setRemoveError(null);
+    try {
+      await api(`/institution/portal/assignments/${a.id}${qs}`, { method: "DELETE" });
+      onChange();
+    } catch (err) {
+      setRemoveError(err instanceof ApiError ? err.message : "Could not unassign the course.");
+    }
   }
 
   return (
@@ -527,6 +550,7 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
           <CardDescription>Completed means every lesson done (the student earned the certificate).</CardDescription>
         </CardHeader>
         <CardContent>
+          {removeError && <div className="mb-3"><Alert>{removeError}</Alert></div>}
           {assignments.length === 0 ? (
             <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">No courses assigned yet.</p>
           ) : (
@@ -542,7 +566,7 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
                           {a.due_on ? `Due ${day(a.due_on)}` : "No due date"} · {a.lesson_count} lessons{a.note ? ` · ${a.note}` : ""}
                         </span>
                       </span>
-                      <Button size="sm" variant="ghost" aria-label={`Unassign ${a.course_title}`} onClick={() => remove(a.id)}><Trash2 className="size-4" aria-hidden /></Button>
+                      <Button size="sm" variant="ghost" aria-label={`Unassign ${a.course_title}`} onClick={() => remove(a)}><Trash2 className="size-4" aria-hidden /></Button>
                     </div>
                     <div className="flex items-center gap-3">
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted-bg" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${a.course_title} completion`}>
@@ -568,7 +592,7 @@ function Assignments({ qs, assignments, onChange }: { qs: string; assignments: I
             {error && <Alert>{error}</Alert>}
             <Field label="Course" htmlFor="as-course">
               <Select id="as-course" value={f.course_id} onChange={(e) => setF({ ...f, course_id: e.target.value })} required>
-                <option value="">{courses.data ? "Pick a course" : "Loading…"}</option>
+                <option value="">{courses.data ? "Pick a course" : courses.error ? "Could not load courses" : "Loading…"}</option>
                 {options.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
               </Select>
             </Field>
@@ -589,6 +613,7 @@ function Members({ qs, isAdmin, seatsLeft, onChange }: { qs: string; isAdmin: bo
   const [result, setResult] = useState<BulkInviteResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const count = new Set(emails.split(/[\s,;]+/).filter((e) => e.includes("@"))).size;
 
@@ -615,29 +640,31 @@ function Members({ qs, isAdmin, seatsLeft, onChange }: { qs: string; isAdmin: bo
     setEmails((prev) => [prev.trim(), ...found].filter(Boolean).join("\n"));
     if (file.current) file.current.value = "";
   }
-  async function revoke(id: string) {
-    await api(`/institution/portal/invites/${id}/revoke${qs}`, { method: "POST" });
-    members.reload();
-  }
-  async function removeStaff(id: string) {
+  async function change(path: string, method: "POST" | "DELETE") {
+    setListError(null);
     try {
-      await api(`/institution/portal/members/${id}${qs}`, { method: "DELETE" });
+      await api(path, { method });
       members.reload();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not remove.");
+      setListError(err instanceof ApiError ? err.message : "Could not save the change.");
     }
+  }
+  const revoke = (id: string) => change(`/institution/portal/invites/${id}/revoke${qs}`, "POST");
+  function removeStaff(m: { user_id: string; full_name: string }) {
+    if (window.confirm(`Remove ${m.full_name} from this institution? They lose access to the portal.`)) change(`/institution/portal/members/${m.user_id}${qs}`, "DELETE");
   }
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="space-y-6">
+        {listError && <Alert>{listError}</Alert>}
         <Card className="animate-enter shadow-card">
           <CardHeader>
             <CardTitle as="h2">Staff</CardTitle>
             <CardDescription>Teachers see student progress and assign courses. Admins also invite people and see licences.</CardDescription>
           </CardHeader>
           <CardContent>
-            {!members.data ? <Spinner /> : (
+            {members.error ? <LoadError message={members.error.message} onRetry={members.reload} /> : !members.data ? <Spinner /> : (
               <ul className="divide-y divide-line">
                 {members.data.staff.map((m) => (
                   <li key={m.user_id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
@@ -647,7 +674,7 @@ function Members({ qs, isAdmin, seatsLeft, onChange }: { qs: string; isAdmin: bo
                     </span>
                     <span className="flex items-center gap-2">
                       <AnimatedBadge size="sm" status={m.role === "admin" ? "info" : "neutral"} pulse={false}>{m.role === "admin" ? "Admin" : "Teacher"}</AnimatedBadge>
-                      {isAdmin && <Button size="sm" variant="ghost" aria-label={`Remove ${m.full_name}`} onClick={() => removeStaff(m.user_id)}><Trash2 className="size-4" aria-hidden /></Button>}
+                      {isAdmin && <Button size="sm" variant="ghost" aria-label={`Remove ${m.full_name}`} onClick={() => removeStaff(m)}><Trash2 className="size-4" aria-hidden /></Button>}
                     </span>
                   </li>
                 ))}

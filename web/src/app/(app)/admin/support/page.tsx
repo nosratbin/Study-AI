@@ -6,6 +6,7 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadError, PageHe
 import { useAuth } from "@/lib/auth";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
+import { useUnsaved } from "@/lib/use-unsaved";
 import {
   SUPPORT_TOPICS,
   formatDay,
@@ -28,12 +29,12 @@ export default function AdminSupportPage() {
   return (
     <div className="space-y-6 animate-fade-up">
       <PageHeader title="MindCare support" subtitle="Student support requests and the verified directory of counsellors and helplines." />
-      <div role="tablist" aria-label="Sections" className="flex gap-1 rounded-xl bg-surface p-1 sm:inline-flex">
+      <div role="group" aria-label="Sections" className="flex gap-1 rounded-xl bg-surface p-1 sm:inline-flex">
         {(["inbox", "directory"] as const).map((t) => (
           <button
             key={t}
-            role="tab"
-            aria-selected={tab === t}
+            type="button"
+            aria-pressed={tab === t}
             onClick={() => setTab(t)}
             className={`flex-1 rounded-lg px-4 py-2 text-sm font-medium ${tab === t ? "bg-card text-brand-700 shadow-sm" : "text-muted hover:text-ink"}`}
           >
@@ -143,6 +144,7 @@ function Directory() {
   const list = useApi<AdminSupportResource[]>("/admin/support-resources");
   const [editing, setEditing] = useState<AdminSupportResource | "new" | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
+  const unsaved = useUnsaved("Discard what you typed in the open form?");
 
   return (
     <section className="space-y-4">
@@ -160,8 +162,10 @@ function Directory() {
         <ResourceEditor
           key={editing === "new" ? "new" : editing.id}
           initial={editing === "new" ? null : editing}
-          onCancel={() => setEditing(null)}
+          onChange={unsaved.touch}
+          onCancel={() => unsaved.leave() && setEditing(null)}
           onSaved={(r) => {
+            unsaved.clear();
             setEditing(null);
             setReviewing(r.id);
             list.reload();
@@ -212,6 +216,7 @@ function Directory() {
                     size="sm"
                     variant="secondary"
                     onClick={() => {
+                      if (!unsaved.leave()) return;
                       setReviewing(null);
                       setEditing(r);
                     }}
@@ -301,10 +306,12 @@ function ResourceReview({ r, onDone }: { r: AdminSupportResource; onDone: () => 
 
 function ResourceEditor({
   initial,
+  onChange,
   onCancel,
   onSaved,
 }: {
   initial: AdminSupportResource | null;
+  onChange: () => void;
   onCancel: () => void;
   onSaved: (r: AdminSupportResource) => void;
 }) {
@@ -328,6 +335,7 @@ function ResourceEditor({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setErrors({});
     const body = {
       name: form.name,
       kind: form.kind,
@@ -357,7 +365,7 @@ function ResourceEditor({
 
   return (
     <Card className="p-5">
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={save} onChange={onChange} className="space-y-4">
         {error && <Alert>{error}</Alert>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" htmlFor="sr-name" error={errors.name}>
@@ -369,6 +377,8 @@ function ResourceEditor({
               minLength={2}
               maxLength={200}
               invalid={!!errors.name}
+              autoFocus
+              className="scroll-mt-28"
             />
           </Field>
           <Field label="Type" htmlFor="sr-kind">

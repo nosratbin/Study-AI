@@ -362,6 +362,16 @@ def test_paid_evaluation_goes_first_and_needs_a_score(client, db_session, world)
     assert client.post(f"/api/projects/{paid.id}/review", json={"feedback": "Nice work overall.", "score": 72},
                        headers=teacher).status_code == 200
     assert db_session.query(Entitlement).one().used_at is not None
+
+    # Used up: a revised project can book another one.
+    doc = "A longer write-up that explains what changed after the review. " * 5
+    assert client.patch(f"/api/projects/{paid_id}", json={"documentation": doc, "repo_url": "https://github.com/a/b"}).status_code == 200
+    assert client.post(f"/api/projects/{paid_id}/submit").status_code == 200
+    purchase(client, "project-evaluation", str(paid_id))
+    assert client.get(f"/api/projects/{paid_id}").json()["paid_evaluation"]
+    r = client.post("/api/purchases", json={"product_slug": "project-evaluation", "target": str(paid_id)})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "already_owned"
+    assert client.post(f"/api/projects/{paid_id}/review", json={"feedback": "Much better now.", "score": 90}, headers=teacher).status_code == 200
     assert client.delete(f"/api/projects/{paid_id}").status_code == 204  # reviewed: free to delete
 
 

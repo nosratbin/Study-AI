@@ -256,6 +256,9 @@ def test_admin_overview_payments_and_plan_edits(client, db_session, plans):
     r = client.patch(f"/api/admin/plans/{plus['id']}", headers=headers,
                      json={"price_monthly": 249, "features": [{"label": "AI Tutor: 120 messages a day"}], "limits": {"ai_messages_per_day": 120}})
     assert r.status_code == 200 and r.json()["price_monthly"] == 249 and r.json()["limits"]["ai_messages_per_day"] == 120
+    assert r.json()["limits"]["advanced_assessments"] is True  # changing one limit leaves the plan's other features on
+    r = client.patch(f"/api/admin/plans/{plus['id']}", headers=headers, json={"limits": {"ai_messages_per_day": None}})
+    assert r.json()["limits"]["ai_messages_per_day"] is None and r.json()["limits"]["advanced_assessments"] is True
     free = next(p for p in plans_ if p["slug"] == "free")
     assert client.patch(f"/api/admin/plans/{free['id']}", headers=headers, json={"price_monthly": 99}).status_code == 400
     r = client.post("/api/admin/plans", headers=headers, json={"slug": "plus", "name": "Dup"})

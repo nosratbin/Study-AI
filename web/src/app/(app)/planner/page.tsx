@@ -7,14 +7,10 @@ import { CalendarPlus, ChevronLeft, ChevronRight, CloudCheck, Flame, Lightbulb, 
 import { Alert, Button, ButtonLink, Card, Field, Input, LoadError, PageHeader, Progress, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { GoogleEvent, GoogleStatus, PlannerSummary, StudyTask, TaskSuggestion } from "@/lib/types";
+import { dhakaToday, type GoogleEvent, type GoogleStatus, type PlannerSummary, type StudyTask, type TaskSuggestion } from "@/lib/types";
 
 const DAY_MS = 86_400_000;
 
-/** Today's date in Bangladesh as YYYY-MM-DD. */
-function dhakaToday(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
-}
 function addDays(iso: string, n: number): string {
   return new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }

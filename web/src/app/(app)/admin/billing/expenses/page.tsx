@@ -10,13 +10,9 @@ import { dateFmt, taka } from "@/components/billing/plan-cards";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import { EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from "@/lib/types";
+import { dhakaToday, EXPENSE_CATEGORIES, type Expense, type ExpenseCategory } from "@/lib/types";
 
 const label = (c: ExpenseCategory) => EXPENSE_CATEGORIES.find((x) => x.value === c)?.label ?? c;
-const today = () => {
-  const d = new Date(Date.now() + 6 * 3600_000); // Bangladesh calendar day
-  return d.toISOString().slice(0, 10);
-};
 
 export default function ExpensesPage() {
   const [filter, setFilter] = useState<ExpenseCategory | "">("");
@@ -76,12 +72,15 @@ export default function ExpensesPage() {
 function ExpenseRow({ expense: e, onDeleted }: { expense: Expense; onDeleted: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function remove() {
     setBusy(true);
+    setError(null);
     try {
       await api(`/admin/expenses/${e.id}`, { method: "DELETE" });
       onDeleted();
-    } catch {
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not delete the expense.");
       setBusy(false);
       setConfirm(false);
     }
@@ -104,13 +103,14 @@ function ExpenseRow({ expense: e, onDeleted }: { expense: Expense; onDeleted: ()
             <Trash2 className="size-4" aria-hidden />
           </Button>
         )}
+        {error && <p role="alert" className="text-xs whitespace-normal text-danger">{error}</p>}
       </TableCell>
     </TableRow>
   );
 }
 
 function AddExpense({ onAdded }: { onAdded: () => void }) {
-  const empty = { category: "ai_api" as ExpenseCategory, description: "", vendor: "", amount: "", incurred_on: today() };
+  const empty = { category: "ai_api" as ExpenseCategory, description: "", vendor: "", amount: "", incurred_on: dhakaToday() };
   const [form, setForm] = useState(empty);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);

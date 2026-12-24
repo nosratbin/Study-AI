@@ -5,8 +5,8 @@ import clsx from "clsx";
 import { Activity, Flame, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { HeatCalendar } from "@/components/beui/charts/heat-calendar";
-import { Button, Card, LoadError, PageHeader, Spinner } from "@/components/ui";
-import { api } from "@/lib/api";
+import { Alert, Button, Card, LoadError, PageHeader, Spinner } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
 import type { TrackingBoard, WeekTotals } from "@/lib/types";
 
@@ -39,6 +39,7 @@ function heatValues(days: TrackingBoard["days"], top: number): number[][] {
 export default function TrackingPage() {
   const { data, error, reload } = useApi<TrackingBoard>("/planner/tracking");
   const [removing, setRemoving] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
   if (error) return <LoadError message={error.message} onRetry={reload} />;
   if (!data) return <Spinner label="Loading your tracking board…" />;
 
@@ -47,9 +48,12 @@ export default function TrackingPage() {
 
   async function remove(id: string) {
     setRemoving(id);
+    setFailed(null);
     try {
       await api(`/planner/sessions/${id}`, { method: "DELETE" });
       reload();
+    } catch (e) {
+      setFailed(e instanceof ApiError ? e.message : "Could not remove the session.");
     } finally {
       setRemoving(null);
     }
@@ -116,6 +120,7 @@ export default function TrackingPage() {
 
         <Card as="section">
           <h2 className="font-semibold">Recent focus sessions</h2>
+          {failed && <div className="mt-3"><Alert>{failed}</Alert></div>}
           {data.sessions.length ? (
             <ul className="mt-3 divide-y divide-line text-sm">
               {data.sessions.map((s) => (

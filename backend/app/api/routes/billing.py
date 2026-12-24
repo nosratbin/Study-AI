@@ -246,7 +246,9 @@ def admin_update_plan(plan_id: uuid.UUID, body: PlanUpdate, request: Request, ad
     if "features" in changes:
         changes["features"] = [f.model_dump() for f in body.features or []]
     if "limits" in changes:
-        changes["limits"] = (body.limits or PlanLimits()).model_dump(exclude_none=True)
+        # Merged: the plan form only edits the AI limit, and must not switch off the plan's other paid features. A null clears one.
+        merged = {**(plan.limits or {}), **changes["limits"]}
+        changes["limits"] = {k: v for k, v in merged.items() if v is not None}
     before = {k: getattr(plan, k) for k in changes}
     for k, v in changes.items():
         setattr(plan, k, v)

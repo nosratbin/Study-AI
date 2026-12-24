@@ -135,6 +135,15 @@ function QuestionRow({ n, q, onChange }: { n: number; q: AdminQuestion; onChange
   const [error, setError] = useState<string | null>(null);
   const group = useId();
 
+  function edit() {
+    setPrompt(q.prompt); // start from the saved question, not from edits that were cancelled
+    setOptions(q.options);
+    setKey(q.correct_option);
+    setExplanation(q.explanation ?? "");
+    setError(null);
+    setEditing(true);
+  }
+
   async function submit(ev: FormEvent) {
     ev.preventDefault();
     setBusy(true);
@@ -156,7 +165,7 @@ function QuestionRow({ n, q, onChange }: { n: number; q: AdminQuestion; onChange
           <p className="whitespace-pre-wrap text-sm font-medium">
             {n}. {q.prompt}
           </p>
-          <Button variant="ghost" size="sm" onClick={() => setEditing(true)} aria-label={`Edit question ${n}`}>
+          <Button variant="ghost" size="sm" onClick={edit} aria-label={`Edit question ${n}`}>
             <Pencil className="size-4" aria-hidden />
           </Button>
         </div>

@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/vengeance/table";
 import { api, ApiError } from "@/lib/api";
 import { useApi } from "@/lib/use-api";
-import type { InstitutionDetail, InstitutionStatus, License, PlanAdmin } from "@/lib/types";
+import { dhakaToday, type InstitutionDetail, type InstitutionStatus, type License, type PlanAdmin } from "@/lib/types";
 
 type DialogKind = { kind: "edit" } | { kind: "license" } | { kind: "pay"; license: License } | { kind: "renew"; license: License } | { kind: "change"; license: License };
 
@@ -37,6 +37,7 @@ export default function InstitutionAdminPage() {
   };
 
   async function setStatus(status: InstitutionStatus) {
+    if (status === "suspended" && !window.confirm(`Suspend ${d.name}? Its ${d.students} students lose the licence plan until you reinstate it.`)) return;
     if (status === "verified") setVerifying("loading");
     let next: InstitutionDetail;
     try {
@@ -172,11 +173,15 @@ function LicenseRow({ license: l, canRenew, onPay, onRenew, onChange, onCanceled
 }) {
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   async function cancel() {
     setBusy(true);
+    setError(null);
     try {
       await api(`/admin/licenses/${l.id}/cancel`, { method: "POST" });
       onCanceled();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not cancel the licence.");
     } finally {
       setBusy(false);
       setConfirm(false);
@@ -217,6 +222,7 @@ function LicenseRow({ license: l, canRenew, onPay, onRenew, onChange, onCanceled
             {live && <Button size="sm" variant="ghost" onClick={() => setConfirm(true)}>Cancel</Button>}
           </div>
         )}
+        {error && <p role="alert" className="text-xs whitespace-normal text-danger">{error}</p>}
       </TableCell>
     </TableRow>
   );
@@ -317,15 +323,13 @@ function EditDialog({ inst, onClose, onSaved }: { inst: InstitutionDetail; onClo
   );
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
 function LicenseDialog({ instId, onClose, onSaved }: { instId: string; onClose: () => void; onSaved: () => void }) {
   const plans = useApi<PlanAdmin[]>("/admin/plans");
-  const start = new Date();
-  const end = new Date(start);
-  end.setFullYear(end.getFullYear() + 1);
-  end.setDate(end.getDate() - 1);
-  const [f, setF] = useState({ plan_slug: "institution", seats: "50", amount: "", starts_on: iso(start), ends_on: iso(end), contract_ref: "", note: "" });
+  const start = dhakaToday();
+  const end = new Date(`${start}T00:00:00Z`);
+  end.setUTCFullYear(end.getUTCFullYear() + 1);
+  end.setUTCDate(end.getUTCDate() - 1);
+  const [f, setF] = useState({ plan_slug: "institution", seats: "50", amount: "", starts_on: start, ends_on: end.toISOString().slice(0, 10), contract_ref: "", note: "" });
   const { submit, errors, error, saving } = useSubmit(onSaved);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const options = (plans.data ?? []).filter((p) => p.slug !== "free" && p.is_active);
@@ -372,7 +376,7 @@ function LicenseDialog({ instId, onClose, onSaved }: { instId: string; onClose: 
 }
 
 function PaymentDialog({ license: l, onClose, onSaved }: { license: License; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ method: "test", reference: "", paid_on: iso(new Date()) });
+  const [f, setF] = useState({ method: "test", reference: "", paid_on: dhakaToday() });
   const { submit, error, saving } = useSubmit(onSaved);
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -390,7 +394,7 @@ function PaymentDialog({ license: l, onClose, onSaved }: { license: License; onC
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Reference" htmlFor="p-ref" optional><Input id="p-ref" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} placeholder="Bank or cheque no." /></Field>
-            <Field label="Paid on" htmlFor="p-day"><Input id="p-day" type="date" value={f.paid_on} max={iso(new Date())} onChange={(e) => setF({ ...f, paid_on: e.target.value })} /></Field>
+            <Field label="Paid on" htmlFor="p-day"><Input id="p-day" type="date" value={f.paid_on} max={dhakaToday()} onChange={(e) => setF({ ...f, paid_on: e.target.value })} /></Field>
           </div>
           <DialogFooter><Button type="submit" loading={saving}>Record payment</Button></DialogFooter>
         </form>

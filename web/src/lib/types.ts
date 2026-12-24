@@ -705,6 +705,11 @@ export interface PlannerSummary {
   streak_days: number;
 }
 
+/** Today in Bangladesh as YYYY-MM-DD, the day the backend counts in (the UTC date is still yesterday until 6 a.m.). */
+export function dhakaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+}
+
 /** "12 Mar 2026" for a date or datetime, in Bangladesh time. */
 export function formatDay(iso: string): string {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00+06:00`) : new Date(iso);

@@ -11,6 +11,7 @@ import { Switch } from "@/components/vengeance/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/vengeance/tabs";
 import { api, ApiError } from "@/lib/api";
 import { COURSE_CATEGORIES } from "@/lib/courses";
+import { useUnsaved } from "@/lib/use-unsaved";
 import { LEVELS, type EducationLevel, type StaffCourseDetail, type StaffLesson } from "@/lib/types";
 
 export default function CourseEditorPage() {
@@ -290,6 +291,15 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
   const heading = useRef<HTMLHeadingElement>(null);
   const lessons = course.lessons;
   const sections = [...new Set(lessons.flatMap((l) => l.module ?? []))];
+  const unsaved = useUnsaved("Discard what you typed in this lesson?");
+  const open = (next: typeof editing) => {
+    if (unsaved.leave()) setEditing(next);
+  };
+  const saved = (c: StaffCourseDetail) => {
+    unsaved.clear();
+    onChange(c);
+    setEditing(null);
+  };
 
   // The buttons that had focus get unmounted (confirm swap, deleted row); park focus on the list heading instead of <body>.
   const refocus = () => requestAnimationFrame(() => heading.current?.focus());
@@ -332,7 +342,7 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
           Lessons ({lessons.length})
         </h2>
         {course.can_edit && editing !== "new" && (
-          <Button size="sm" variant="secondary" onClick={() => setEditing("new")}>
+          <Button size="sm" variant="secondary" onClick={() => open("new")}>
             <Plus className="size-4" /> Add lesson
           </Button>
         )}
@@ -352,11 +362,9 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
                 courseId={course.id}
                 lesson={l}
                 sections={sections}
-                onSaved={(c) => {
-                  onChange(c);
-                  setEditing(null);
-                }}
-                onCancel={() => setEditing(null)}
+                onChange={unsaved.touch}
+                onSaved={saved}
+                onCancel={() => open(null)}
               />
             ) : (
               <div className="flex items-center gap-3">
@@ -407,7 +415,7 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
                         <IconButton label={`Move ${l.title} down`} busy={busy} disabled={i === lessons.length - 1} onClick={() => move(i, 1)} data-lesson={l.id} data-dir="down">
                           <ArrowDown className="size-4" />
                         </IconButton>
-                        <IconButton label={`Edit ${l.title}`} busy={busy} onClick={() => setEditing(l.id)}>
+                        <IconButton label={`Edit ${l.title}`} busy={busy} onClick={() => open(l.id)}>
                           <Pencil className="size-4" />
                         </IconButton>
                         <IconButton label={`Delete ${l.title}`} busy={busy} onClick={() => setConfirmDelete(l.id)}>
@@ -426,11 +434,9 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
             <LessonEditor
               courseId={course.id}
               sections={sections}
-              onSaved={(c) => {
-                onChange(c);
-                setEditing(null);
-              }}
-              onCancel={() => setEditing(null)}
+              onChange={unsaved.touch}
+              onSaved={saved}
+              onCancel={() => open(null)}
             />
           </li>
         )}
@@ -474,12 +480,14 @@ function LessonEditor({
   courseId,
   lesson,
   sections,
+  onChange,
   onSaved,
   onCancel,
 }: {
   courseId: string;
   lesson?: StaffLesson;
   sections: string[];
+  onChange: () => void;
   onSaved: (c: StaffCourseDetail) => void;
   onCancel: () => void;
 }) {
@@ -525,7 +533,7 @@ function LessonEditor({
   }
 
   return (
-    <form onSubmit={save} className="grid gap-4 sm:grid-cols-[1fr_140px]">
+    <form onSubmit={save} onChange={onChange} className="grid gap-4 sm:grid-cols-[1fr_140px]">
       <Field label="Lesson title" htmlFor={`${prefix}-title`} error={fields.title}>
         <Input
           id={`${prefix}-title`}

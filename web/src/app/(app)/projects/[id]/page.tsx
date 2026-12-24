@@ -245,7 +245,7 @@ function EvaluationOffer({ project }: { project: Project }) {
   const purchase = usePurchase();
   const product = products.data?.find((p) => p.slug === "project-evaluation");
   if (!product || !mine.data) return null;
-  if (project.paid_evaluation || mine.data.some((e) => e.product.slug === product.slug && e.target === project.id))
+  if (project.paid_evaluation || mine.data.some((e) => e.product.slug === product.slug && e.target === project.id && !e.used_at))
     return <Alert tone="info">Paid evaluation booked: a teacher reviews this project first and gives it a score out of 100.</Alert>;
   return (
     <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
