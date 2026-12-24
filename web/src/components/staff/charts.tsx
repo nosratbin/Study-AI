@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/vengeance/chart";
 import StatsCounter from "@/components/vengeance/stats-counter";
@@ -65,7 +65,7 @@ export function DayChart({ data, label, color = "var(--chart-1)" }: { data: DayC
   return (
     <figure>
       <ChartContainer config={config} className="aspect-auto h-48 w-full" aria-hidden>
-        <AreaChart data={rows} margin={{ left: -24, right: 8, top: 8 }}>
+        <AreaChart data={rows} margin={{ left: 0, right: 8, top: 8 }}>
           <defs>
             <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="var(--color-count)" stopOpacity={0.35} />
@@ -74,7 +74,7 @@ export function DayChart({ data, label, color = "var(--chart-1)" }: { data: DayC
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis dataKey="name" tickLine={false} axisLine={false} minTickGap={24} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <ChartTooltip content={<ChartTooltipContent indicator="line" />} />
           <Area dataKey="count" type="monotone" stroke="var(--color-count)" strokeWidth={2} fill={`url(#fill-${id})`} />
         </AreaChart>
@@ -92,14 +92,16 @@ export function LabelBars({ data, label, suffix = "", color = "var(--chart-1)" }
   return (
     <figure>
       <ChartContainer config={config} className="aspect-auto w-full" style={{ height: Math.max(120, data.length * 44) }} aria-hidden>
-        <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }}>
+        <BarChart data={data} layout="vertical" margin={{ left: 8, right: 44 }}>
           <XAxis type="number" hide allowDecimals={false} domain={suffix === "%" ? [0, 100] : undefined} />
           <YAxis type="category" dataKey="label" tickLine={false} axisLine={false} width={110} interval={0} />
           <ChartTooltip
             cursor={false}
             content={<ChartTooltipContent hideLabel formatter={(v, _n, item) => `${item.payload?.label ?? label}: ${v}${suffix}`} />}
           />
-          <Bar dataKey="count" fill="var(--color-count)" radius={6} barSize={20} />
+          <Bar dataKey="count" fill="var(--color-count)" radius={6} barSize={20}>
+            <LabelList dataKey="count" position="right" className="fill-ink tabular-nums" formatter={(v) => `${v}${suffix}`} />
+          </Bar>
         </BarChart>
       </ChartContainer>
       <figcaption className="sr-only">

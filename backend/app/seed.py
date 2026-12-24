@@ -30,6 +30,7 @@ from app.seed_assessments import seed_assessments
 from app.seed_careers import seed_careers
 from app.seed_opportunities import seed_opportunities
 from app.seed_plans import seed_plans
+from app.seed_support import seed_support
 from app.seed_challenges import seed_challenges
 from app.seed_full_courses import seed_catalog, seed_full_courses
 
@@ -157,7 +158,8 @@ def main() -> None:
         print(f"assessments created: {seed_assessments(db)}")
         print(f"project challenges created: {seed_challenges(db)}")
         print(f"demo careers created: {seed_careers(db)}")
-        print(f"verified opportunities created: {seed_opportunities(db)}")
+        print(f"opportunities created: {seed_opportunities(db)}")
+        print(f"unverified support resources created: {seed_support(db)}")
         print(f"subscription plans created: {seed_plans(db)}")
         print(f"academies and products: {seed_academies(db)}")
         print(f"final exam drafts created: {seed_exams(db)}")

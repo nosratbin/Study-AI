@@ -59,10 +59,10 @@ export function MovementChart({ months }: { months: MovementMonth[] }) {
   return (
     <figure>
       <ChartContainer config={config} className="aspect-auto h-56 w-full" aria-hidden>
-        <BarChart data={rows} stackOffset="sign" margin={{ left: -24, right: 8, top: 8 }}>
+        <BarChart data={rows} stackOffset="sign" margin={{ left: 0, right: 8, top: 8 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 3" />
           <XAxis dataKey="name" tickLine={false} axisLine={false} interval={0} fontSize={11} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <ReferenceLine y={0} stroke="var(--color-line, #e2e8f0)" />
           <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => `${config[n as keyof typeof config]?.label ?? n}: ${Math.abs(Number(v))}`} />} />
           <ChartLegend content={<ChartLegendContent />} />

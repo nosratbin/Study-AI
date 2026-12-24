@@ -7,7 +7,7 @@ that greps this source for them.
 from collections import defaultdict
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.services.guest import audience
@@ -19,6 +19,7 @@ from app.models import (
     AuditLog,
     Career,
     Certificate,
+    ContactMessage,
     Course,
     LearningProgress,
     Lesson,
@@ -28,6 +29,7 @@ from app.models import (
     Role,
     SkillRecord,
     StudentProfile,
+    TeacherProfile,
     User,
 )
 from app.models.enums import ChatRole, EducationLevel, ProgressStatus, ProjectStatus, VerificationStatus
@@ -91,17 +93,32 @@ def _count(db: Session, q) -> int:
 # ---------- teacher ----------
 
 
-def course_stats(db: Session, courses: list[Course]) -> list[CourseStat]:
+def visible_courses(viewer: User):
+    """Drafts are private to their author and real admins. Shared guest accounts only see published courses."""
+    q = select(Course).order_by(Course.level, Course.order_index, Course.title)
+    if viewer.role == Role.admin and not viewer.is_guest:
+        return q
+    return q.where(or_(Course.is_published.is_(True), Course.created_by == viewer.id))
+
+
+def _people(viewer: User):
+    """Ids of the students this viewer's numbers count: active, and guests only for guest staff."""
+    return select(User.id).where(User.role == Role.student, User.is_active.is_(True), audience(viewer))
+
+
+def course_stats(db: Session, courses: list[Course], viewer: User) -> list[CourseStat]:
     ids = [c.id for c in courses]
     if not ids:
         return []
+    people = _people(viewer)
     lesson_counts = dict(db.execute(select(Lesson.course_id, func.count(Lesson.id))
                                     .where(Lesson.course_id.in_(ids)).group_by(Lesson.course_id)).all())
     learners = dict(db.execute(select(LearningProgress.course_id, func.count(func.distinct(LearningProgress.user_id)))
-                               .where(LearningProgress.course_id.in_(ids)).group_by(LearningProgress.course_id)).all())
+                               .where(LearningProgress.course_id.in_(ids), LearningProgress.user_id.in_(people))
+                               .group_by(LearningProgress.course_id)).all())
     done_rows = db.execute(
         select(LearningProgress.course_id, LearningProgress.user_id, func.count(LearningProgress.id))
-        .where(LearningProgress.course_id.in_(ids), LearningProgress.status == ProgressStatus.completed,
+        .where(LearningProgress.course_id.in_(ids), LearningProgress.user_id.in_(people), LearningProgress.status == ProgressStatus.completed,
                LearningProgress.lesson_id.is_not(None))
         .group_by(LearningProgress.course_id, LearningProgress.user_id)
     ).all()
@@ -124,21 +141,31 @@ def course_stats(db: Session, courses: list[Course]) -> list[CourseStat]:
     return out
 
 
+def _review_queue(db: Session, viewer: User) -> int:
+    """Same rows as GET /projects/review-queue, so the badge and the page agree."""
+    return _count(db, select(func.count()).select_from(Project).join(User, User.id == Project.user_id)
+                  .where(Project.status == ProjectStatus.submitted, audience(viewer)))
+
+
 def build_teacher_dashboard(db: Session, teacher: User) -> TeacherDashboardOut:
     since7 = _since(7)
-    students = _count(db, select(func.count()).select_from(User).where(User.role == Role.student, User.is_active.is_(True), audience(teacher)))
-    active = _count(db, select(func.count(func.distinct(LearningProgress.user_id))).where(LearningProgress.updated_at >= since7))
+    people = _people(teacher)
+    students = _count(db, select(func.count()).select_from(User).where(User.id.in_(people)))
+    active = _count(db, select(func.count(func.distinct(LearningProgress.user_id))).where(
+        LearningProgress.updated_at >= since7, LearningProgress.user_id.in_(people)))
     completed_ts = db.scalars(select(LearningProgress.completed_at).where(
-        LearningProgress.status == ProgressStatus.completed, LearningProgress.completed_at >= _since(14))).all()
+        LearningProgress.status == ProgressStatus.completed, LearningProgress.completed_at >= _since(14),
+        LearningProgress.user_id.in_(people))).all()
     lessons_7d = sum(1 for ts in completed_ts if ts and aware(ts) >= since7)
-    queue = _count(db, select(func.count()).select_from(Project).where(Project.status == ProjectStatus.submitted))
+    queue = _review_queue(db, teacher)
     mine = _count(db, select(func.count()).select_from(Project).where(Project.reviewed_by == teacher.id))
 
-    courses = db.scalars(select(Course).order_by(Course.level, Course.order_index, Course.title)).all()
+    courses = db.scalars(visible_courses(teacher)).all()
 
     results = db.execute(
         select(AssessmentResult.assessment_id, AssessmentResult.score, AssessmentResult.max_score, AssessmentResult.topic_breakdown)
-        .where(AssessmentResult.completed_at.is_not(None), AssessmentResult.completed_at >= _since(180))
+        .where(AssessmentResult.completed_at.is_not(None), AssessmentResult.completed_at >= _since(180),
+               AssessmentResult.user_id.in_(people))
     ).all()
     per_assessment: dict = defaultdict(lambda: [0, 0])  # attempts, percent sum
     topics: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # correct, total
@@ -165,7 +192,7 @@ def build_teacher_dashboard(db: Session, teacher: User) -> TeacherDashboardOut:
         stats=TeacherStats(students=students, active_7d=active, lessons_completed_7d=lessons_7d, review_queue=queue, my_reviews=mine,
                            verified=teacher.role == Role.admin or bool(teacher.teacher_profile and teacher.teacher_profile.is_verified)),
         activity=_series(list(completed_ts), 14),
-        courses=course_stats(db, list(courses)),
+        courses=course_stats(db, list(courses), teacher),
         assessments=assessments[:10],
         weak_topics=weak,
     )
@@ -264,28 +291,35 @@ def audit_out(db: Session, rows: list[AuditLog]) -> list[AuditOut]:
 
 
 def build_admin_dashboard(db: Session, viewer: User) -> AdminDashboardOut:
-    roles = dict(db.execute(select(User.role, func.count(User.id)).where(User.is_active.is_(True)).group_by(User.role)).all())
+    mine = audience(viewer)
+    roles = dict(db.execute(select(User.role, func.count(User.id)).where(User.is_active.is_(True), mine).group_by(User.role)).all())
     since7, since14, since30 = _since(7), _since(14), _since(30)
+    # Sessions last for weeks, so the last sign-in alone misses people who are here every day.
+    active = or_(User.last_login_at >= since7,
+                 User.id.in_(select(LearningProgress.user_id).where(LearningProgress.updated_at >= since7)),
+                 User.id.in_(select(AIConversation.user_id).join(AIMessage, AIMessage.conversation_id == AIConversation.id)
+                             .where(AIMessage.created_at >= since7)))
     stats = AdminStats(
         students=roles.get(Role.student, 0), teachers=roles.get(Role.teacher, 0), admins=roles.get(Role.admin, 0),
-        active_7d=_count(db, select(func.count()).select_from(User).where(User.last_login_at >= since7)),
-        new_30d=_count(db, select(func.count()).select_from(User).where(User.created_at >= since30)),
-        deactivated=_count(db, select(func.count()).select_from(User).where(User.is_active.is_(False))),
+        active_7d=_count(db, select(func.count()).select_from(User).where(User.is_active.is_(True), mine, active)),
+        new_30d=_count(db, select(func.count()).select_from(User).where(User.created_at >= since30, mine)),
+        deactivated=_count(db, select(func.count()).select_from(User).where(User.is_active.is_(False), mine)),
     )
     by_level = dict(db.execute(
         select(StudentProfile.education_level, func.count(StudentProfile.id))
         .join(User, User.id == StudentProfile.user_id)
-        .where(User.role == Role.student, User.is_active.is_(True)).group_by(StudentProfile.education_level)
+        .where(User.role == Role.student, User.is_active.is_(True), mine).group_by(StudentProfile.education_level)
     ).all())
     levels = [LabelCount(label=lvl.value, count=by_level.get(lvl, 0)) for lvl in EducationLevel]
     if by_level.get(None):
         levels.append(LabelCount(label="not_set", count=by_level[None]))
 
-    signups = db.scalars(select(User.created_at).where(User.created_at >= since30, User.role == Role.student)).all()
-    lessons = db.scalars(select(LearningProgress.completed_at).where(
-        LearningProgress.status == ProgressStatus.completed, LearningProgress.completed_at >= since14)).all()
+    signups = db.scalars(select(User.created_at).where(User.created_at >= since30, User.role == Role.student, mine)).all()
+    lessons = db.scalars(select(LearningProgress.completed_at).join(User, User.id == LearningProgress.user_id).where(
+        mine, LearningProgress.status == ProgressStatus.completed, LearningProgress.completed_at >= since14)).all()
     ai = db.scalars(select(AIMessage.created_at).join(AIConversation, AIConversation.id == AIMessage.conversation_id)
-                    .where(AIMessage.role == ChatRole.user, AIMessage.created_at >= since14)).all()
+                    .join(User, User.id == AIConversation.user_id)
+                    .where(mine, AIMessage.role == ChatRole.user, AIMessage.created_at >= since14)).all()
 
     content = AdminContent(
         courses_published=_count(db, select(func.count()).select_from(Course).where(Course.is_published.is_(True))),
@@ -299,9 +333,12 @@ def build_admin_dashboard(db: Session, viewer: User) -> AdminDashboardOut:
     queues = AdminQueues(
         opportunities_pending=_count(db, select(func.count()).select_from(Opportunity).where(
             Opportunity.verification_status == VerificationStatus.unverified)),
-        achievements_pending=_count(db, select(func.count()).select_from(SkillRecord).where(
-            SkillRecord.verification_status == VerificationStatus.unverified)),
-        projects_submitted=_count(db, select(func.count()).select_from(Project).where(Project.status == ProjectStatus.submitted)),
+        achievements_pending=_count(db, select(func.count()).select_from(SkillRecord).join(User, User.id == SkillRecord.user_id).where(
+            SkillRecord.verification_status == VerificationStatus.unverified, mine)),
+        projects_submitted=_review_queue(db, viewer),
+        teachers_unverified=_count(db, select(func.count()).select_from(TeacherProfile).join(User, User.id == TeacherProfile.user_id).where(
+            User.role == Role.teacher, User.is_active.is_(True), TeacherProfile.is_verified.is_(False), mine)),
+        messages_open=0 if viewer.is_guest else _count(db, select(func.count()).select_from(ContactMessage).where(ContactMessage.handled.is_(False))),
     )
     # Guest admins are read-only and must not see real staff actions; real admins see everything.
     recent = [] if viewer.is_guest else db.scalars(select(AuditLog).order_by(AuditLog.created_at.desc()).limit(8)).all()

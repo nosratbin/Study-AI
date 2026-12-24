@@ -8,7 +8,7 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Query, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.crypto import unseal
 from app.core.deps import AdminUser, DbSession
@@ -51,7 +51,7 @@ def skill_records(admin: AdminUser, db: DbSession, status: VerificationStatus = 
 @router.post("/skill-records/{record_id}/verify", response_model=SkillRecordAdminOut)
 def verify_record(record_id: uuid.UUID, body: SkillVerifyIn, request: Request, admin: AdminUser, db: DbSession):
     r = db.get(SkillRecord, record_id)
-    if not r:
+    if not r or db.get(User, r.user_id).is_guest != admin.is_guest:
         raise ApiError(404, "record_not_found", "Achievement not found.")
     if r.user_id == admin.id:
         raise ApiError(403, "forbidden", "You can't verify your own achievement.")
@@ -61,7 +61,8 @@ def verify_record(record_id: uuid.UUID, body: SkillVerifyIn, request: Request, a
     r.review_note = body.review_note
     _audit(db, request, admin, f"skill_record.{body.status}", "skill_record", str(r.id), {"review_note": body.review_note})
     notify(db, r.user_id, f"Achievement {'verified' if verified else 'not verified'}: {r.title}",
-           "It now shows as verified on your Skill Passport." if verified else "See the reviewer's note on your Skill Passport.",
+           "It now shows as verified on your Skill Passport." if verified
+           else "We couldn't confirm it from the evidence. Edit it with a clearer link or details and it goes back for review.",
            kind="achievement", link="/passport")
     db.commit()
     owner = db.get(User, r.user_id)
@@ -161,12 +162,21 @@ def support_requests(request: Request, admin: AdminUser, db: DbSession, include_
     return [_request_out(r, u) for r, u in rows]
 
 
+@router.get("/support-requests/summary")
+def support_summary(admin: AdminUser, db: DbSession) -> dict:
+    """How many students are waiting, for the admin dashboard. Opens no request, so it isn't audited."""
+    count, oldest = db.execute(select(func.count(SupportRequest.id), func.min(SupportRequest.created_at)).join(User, User.id == SupportRequest.user_id)
+                               .where(SupportRequest.status == SupportRequestStatus.open, audience(admin))).one()
+    return {"open": count, "oldest_at": aware(oldest) if oldest else None}
+
+
 @router.patch("/support-requests/{request_id}", response_model=SupportRequestAdminOut)
 def set_request_status(request_id: uuid.UUID, body: SupportStatusIn, request: Request, admin: AdminUser, db: DbSession):
     r = db.get(SupportRequest, request_id)
     if not r:
         raise ApiError(404, "request_not_found", "Support request not found.")
-    r.status, r.handled_by, r.handled_at = body.status, admin.id, datetime.now(UTC)
+    r.status = body.status
+    r.handled_by, r.handled_at = (None, None) if body.status == SupportRequestStatus.open else (admin.id, datetime.now(UTC))
     _audit(db, request, admin, f"support_request.{body.status}", "support_request", str(r.id))
     db.commit()
     return _request_out(r, db.get(User, r.user_id))

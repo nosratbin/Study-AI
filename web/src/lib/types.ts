@@ -789,6 +789,7 @@ export interface StaffLesson {
   order_index: number;
   duration_min: number;
   colab_url: string | null;
+  module: string | null;
   content_md: string;
 }
 
@@ -837,8 +838,24 @@ export interface AdminDashboard {
     careers: number;
     opportunities_verified: number;
   };
-  queues: { opportunities_pending: number; achievements_pending: number; projects_submitted: number };
+  queues: {
+    opportunities_pending: number;
+    achievements_pending: number;
+    projects_submitted: number;
+    teachers_unverified: number;
+    messages_open: number;
+  };
   recent_audit: AuditEntry[];
+}
+
+export interface ContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  handled: boolean;
+  created_at: string;
 }
 
 export interface AdminUser {

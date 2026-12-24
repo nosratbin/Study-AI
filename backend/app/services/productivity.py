@@ -4,6 +4,7 @@ Built from planner tasks, focus sessions, lesson progress, assessment results an
 It never reads MindCare or support data (tests/test_phase4.py checks this module).
 """
 
+import re
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -17,6 +18,7 @@ from app.models.enums import ProgressStatus, Role, TaskStatus
 from app.schemas.growth import dhaka_today
 from app.services.guest import audience
 from app.services.revenue import day_start, local_day
+from app.services.samples import SAMPLE_DOMAIN
 
 # Points. Daily caps stop farming: instant "done" tasks or a timer left running.
 TASK_POINTS, TASKS_PER_DAY = 10, 10
@@ -100,15 +102,17 @@ def week_score(a: Activity, start: date) -> int:
 
 def display_name(full_name: str) -> str:
     """First name and last initial: enough to recognise a classmate, not a full identity."""
-    parts = full_name.split()
+    parts = re.sub(r"\s*\([^)]*\)$", "", full_name).split() or [full_name]  # "Mim Akter (sample)"
     return parts[0] if len(parts) < 2 else f"{parts[0]} {parts[-1][0]}."
 
 
 def leaderboard(db: Session, viewer: User, start: date) -> list[tuple[uuid.UUID, str, int]]:
-    """This week's scores for students in the viewer's world (guests never mix with real users), best first."""
+    """This week's scores for students in the viewer's world (guests never mix with real users, and sample students never
+    compete with real ones), best first."""
     # shortcut: loads one week of rows for every student; move to a SQL GROUP BY when weekly activity passes ~100k rows.
     acts = load(db, None, start)
     users = {u.id: u for u in db.scalars(select(User).where(User.role == Role.student, User.is_active.is_(True), audience(viewer),
+                                                           User.email.not_like(f"%@{SAMPLE_DOMAIN}"),
                                                            User.id.in_(list(acts))))} if acts else {}
     rows = [(uid, display_name(u.full_name), week_score(acts[uid], start)) for uid, u in users.items()]
     return sorted((r for r in rows if r[2] > 0), key=lambda r: (-r[2], r[1]))

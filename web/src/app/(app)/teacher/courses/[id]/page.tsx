@@ -71,7 +71,7 @@ function CourseView({ id }: { id: string }) {
             {course.is_demo && <Badge>Demo</Badge>}
           </div>
           <p className="mt-1 text-sm text-muted">
-            {course.created_by_name ? `By ${course.created_by_name}` : "IccheGhuri demo content"}
+            {course.created_by_name ? `By ${course.created_by_name}` : course.is_demo ? "IccheGhuri demo content" : "By IccheGhuri"}
             {course.is_published && (
               <>
                 {" · "}
@@ -289,6 +289,7 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const lessons = course.lessons;
+  const sections = [...new Set(lessons.flatMap((l) => l.module ?? []))];
 
   // The buttons that had focus get unmounted (confirm swap, deleted row); park focus on the list heading instead of <body>.
   const refocus = () => requestAnimationFrame(() => heading.current?.focus());
@@ -345,10 +346,12 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
       <ol className="mt-3 divide-y divide-line border-t border-line">
         {lessons.map((l, i) => (
           <li key={l.id} className="px-5 py-3 sm:px-6">
+            {l.module && l.module !== lessons[i - 1]?.module && <h3 className="mb-2 text-xs font-semibold text-muted">{l.module}</h3>}
             {editing === l.id ? (
               <LessonEditor
                 courseId={course.id}
                 lesson={l}
+                sections={sections}
                 onSaved={(c) => {
                   onChange(c);
                   setEditing(null);
@@ -359,7 +362,7 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
               <div className="flex items-center gap-3">
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-surface text-xs font-semibold text-muted">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{l.title}</p>
+                  <p className="text-sm font-medium break-words sm:truncate">{l.title}</p>
                   <p className="flex items-center gap-1.5 text-xs text-muted">
                     {l.duration_min} min
                     {l.colab_url && (
@@ -422,6 +425,7 @@ function Lessons({ course, onChange }: { course: StaffCourseDetail; onChange: (c
           <li className="px-5 py-4 sm:px-6">
             <LessonEditor
               courseId={course.id}
+              sections={sections}
               onSaved={(c) => {
                 onChange(c);
                 setEditing(null);
@@ -469,16 +473,19 @@ function IconButton({
 function LessonEditor({
   courseId,
   lesson,
+  sections,
   onSaved,
   onCancel,
 }: {
   courseId: string;
   lesson?: StaffLesson;
+  sections: string[];
   onSaved: (c: StaffCourseDetail) => void;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState(lesson?.title ?? "");
   const [duration, setDuration] = useState(String(lesson?.duration_min ?? 10));
+  const [module, setModule] = useState(lesson?.module ?? "");
   const [colab, setColab] = useState(lesson?.colab_url ?? "");
   const [content, setContent] = useState(lesson?.content_md ?? "");
   const [busy, setBusy] = useState(false);
@@ -496,6 +503,7 @@ function LessonEditor({
       title,
       duration_min: duration === "" ? 10 : Number(duration),
       colab_url: colab.trim() || null,
+      module: module.trim() || null,
       content_md: content,
     };
     try {
@@ -541,6 +549,16 @@ function LessonEditor({
           invalid={!!fields.duration_min}
         />
       </Field>
+      <div className="sm:col-span-2">
+        <Field label="Section" htmlFor={`${prefix}-module`} optional hint="Lessons next to each other with the same section are grouped under it" error={fields.module}>
+          <Input id={`${prefix}-module`} value={module} onChange={(e) => setModule(e.target.value)} maxLength={120} list={`${prefix}-modules`} invalid={!!fields.module} />
+          <datalist id={`${prefix}-modules`}>
+            {sections.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
       <div className="sm:col-span-2">
         <Field label="Google Colab notebook" htmlFor={`${prefix}-colab`} optional hint="A https://colab.research.google.com/... link" error={fields.colab_url}>
           <Input

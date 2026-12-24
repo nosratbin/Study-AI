@@ -113,7 +113,7 @@ export default function TeacherCoursesPage() {
                       <span className="sr-only">Read only.</span>
                     </>
                   )}
-                  {c.created_by_name ? `By ${c.created_by_name}` : "IccheGhuri demo content"} · updated {timeAgo(c.updated_at)}
+                  {c.created_by_name ? `By ${c.created_by_name}` : c.is_demo ? "IccheGhuri demo content" : "By IccheGhuri"} · updated {timeAgo(c.updated_at)}
                 </p>
               </Card>
             </li>

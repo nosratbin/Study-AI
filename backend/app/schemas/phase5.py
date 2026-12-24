@@ -33,6 +33,7 @@ def _colab(v: str | None) -> str | None:
 
 InternalLink = Annotated[str | None, AfterValidator(_internal_link)]
 ColabUrl = Annotated[str | None, AfterValidator(_colab)]
+ModuleName = Annotated[str | None, StringConstraints(strip_whitespace=True, max_length=120), AfterValidator(lambda v: v or None)]
 
 
 # ---------- notifications ----------
@@ -196,6 +197,7 @@ class LessonIn(BaseModel):
     content_md: Annotated[str, StringConstraints(max_length=60000)] = ""
     duration_min: int = Field(default=10, ge=1, le=600)
     colab_url: ColabUrl = None
+    module: ModuleName = None
 
 
 class LessonUpdate(BaseModel):
@@ -203,6 +205,7 @@ class LessonUpdate(BaseModel):
     content_md: Annotated[str, StringConstraints(max_length=60000)] | None = None
     duration_min: int | None = Field(default=None, ge=1, le=600)
     colab_url: ColabUrl = None
+    module: ModuleName = None
 
 
 class LessonOrderIn(BaseModel):
@@ -215,6 +218,7 @@ class StaffLesson(BaseModel):
     order_index: int
     duration_min: int
     colab_url: str | None
+    module: str | None
     content_md: str
 
 
@@ -263,6 +267,22 @@ class AdminQueues(BaseModel):
     opportunities_pending: int
     achievements_pending: int
     projects_submitted: int
+    teachers_unverified: int
+    messages_open: int  # contact form; always 0 for guest admins
+
+
+class ContactMessageOut(BaseModel):
+    id: str
+    name: str
+    email: str
+    subject: str
+    message: str
+    handled: bool
+    created_at: datetime
+
+
+class ContactMessageUpdate(BaseModel):
+    handled: bool
 
 
 class AuditOut(BaseModel):

@@ -130,7 +130,7 @@ def rule_insights(k: dict, fc: dict, ai: dict, subs: dict) -> list[dict]:
     def add(key: str, tone: str, title: str, detail: str) -> None:
         out.append({"key": key, "tone": tone, "title": title, "detail": detail})
 
-    money = lambda n: f"৳{round(n):,}"  # noqa: E731
+    money = lambda n: f"{'−' if round(n) < 0 else ''}৳{abs(round(n)):,}"  # noqa: E731
     if fc["data_months"] < 3:
         add("thin_data", "info", "Forecasts are rough for now",
             f"Only {fc['data_months']} full month{'s' if fc['data_months'] != 1 else ''} of paid activity so far. Trends settle after about three months.")

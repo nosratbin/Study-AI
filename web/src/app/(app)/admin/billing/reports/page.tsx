@@ -83,10 +83,10 @@ export default function ReportsPage() {
             <CardContent>
               <figure>
                 <ChartContainer config={chartConfig} className="aspect-auto h-64 w-full" aria-hidden>
-                  <BarChart data={r.rows} margin={{ left: -8, right: 8, top: 8 }}>
+                  <BarChart data={r.rows} margin={{ left: 0, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} strokeDasharray="3 3" />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} tickFormatter={(v: string) => (kind === "monthly" ? v.slice(0, 3) : v.split(" ")[0])} />
-                    <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => `৳${v.toLocaleString("en-IN")}`} />
+                    <YAxis tickLine={false} axisLine={false} width="auto" tickFormatter={(v: number) => taka(v)} />
                     <ChartTooltip content={<ChartTooltipContent formatter={(v, n) => `${chartConfig[n as keyof typeof chartConfig]?.label ?? n}: ${taka(Number(v))}`} />} />
                     <ChartLegend content={<ChartLegendContent />} />
                     <Bar dataKey="net_revenue" fill="var(--color-net_revenue)" radius={4} />

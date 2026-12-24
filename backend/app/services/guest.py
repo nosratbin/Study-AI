@@ -12,13 +12,13 @@ import secrets
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import (
-    Course, LearningProgress, Project, ProjectChallenge, Role, SkillRecord, StudentProfile, TeacherProfile, User,
-)
-from app.models.enums import EducationLevel, Language, ProgressStatus, ProjectStatus, SkillKind, VerificationStatus
+from app.models import Role, StudentProfile, TeacherProfile, User
+from app.models.enums import EducationLevel, Language
+from app.services import samples
 
 DOMAIN = "guest.iccheghuri.invalid"
 STUDENT_PREFIX = "guest-s-"
@@ -29,13 +29,8 @@ STAFF = {
     Role.admin: ("guest-admin", "Guest Admin"),
 }
 
-# (slug, name, level, class/year, district, interests, lessons done in their first course, project?, achievement?)
-SAMPLES = [
-    ("ayesha", "Ayesha Rahman (sample)", EducationLevel.school, "Class 8", "Dhaka", ["Python", "Robotics"], 3, False, True),
-    ("tanvir", "Tanvir Hasan (sample)", EducationLevel.college, "HSC 1st year", "Chattogram", ["Data Science", "Mathematics"], 4, True, False),
-    ("nusrat", "Nusrat Jahan (sample)", EducationLevel.college, "HSC 2nd year", "Rajshahi", ["Machine Learning", "Research"], 2, False, True),
-    ("arif", "Arif Hossain (sample)", EducationLevel.university, "3rd year, CSE", "Sylhet", ["Machine Learning", "Competitions"], 5, True, False),
-]
+SAMPLES = samples.PEOPLE[:samples.GUEST_COUNT]
+SAMPLES_FRESH = timedelta(days=3)  # older than this and "active this week" would look empty
 
 
 def audience(viewer: User):
@@ -45,6 +40,10 @@ def audience(viewer: User):
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)  # SQLite drops tzinfo
 
 
 def ensure_staff(db: Session, role: Role) -> User:
@@ -85,37 +84,15 @@ def cleanup(db: Session) -> int:
 
 
 def ensure_samples(db: Session) -> None:
-    """Create the sample students once. Their progress uses whatever published courses exist at the time."""
-    if db.scalar(select(func.count()).select_from(User).where(User.email.like(f"{SAMPLE_PREFIX}%@{DOMAIN}"))):
+    """Create the sample students, and rebuild them once their activity looks old."""
+    mine = User.email.like(f"{SAMPLE_PREFIX}%@{DOMAIN}")
+    newest = db.scalar(select(func.max(User.last_login_at)).where(mine))
+    count = db.scalar(select(func.count()).select_from(User).where(mine))
+    if count == len(SAMPLES) and newest and _aware(newest) > _now() - SAMPLES_FRESH:
         return
-    now = _now()
-    for i, (slug, name, level, year, district, interests, done, has_project, has_record) in enumerate(SAMPLES):
-        u = User(email=f"{SAMPLE_PREFIX}{slug}@{DOMAIN}", full_name=name, role=Role.student, is_guest=True,
-                 email_verified_at=now, last_login_at=now - timedelta(days=i))
-        u.student_profile = StudentProfile(
-            education_level=level, recommended_level=level, institution="Sample school", class_or_year=year, district=district,
-            interests=interests, onboarding_completed=True, preferred_language=Language.bn if i % 2 else Language.en,
-        )
-        db.add(u)
-        db.flush()
-        course = db.scalar(select(Course).where(Course.level == level, Course.is_published.is_(True))
-                           .order_by(Course.order_index, Course.title))
-        if course:
-            for j, lesson in enumerate(course.lessons[:done]):
-                db.add(LearningProgress(user_id=u.id, course_id=course.id, lesson_id=lesson.id, status=ProgressStatus.completed,
-                                        percent=100, completed_at=now - timedelta(days=done - j)))
-        if has_project:
-            challenge = db.scalar(select(ProjectChallenge).where(ProjectChallenge.level == level, ProjectChallenge.is_published.is_(True))
-                                  .order_by(ProjectChallenge.order_index))
-            db.add(Project(
-                user_id=u.id, title=challenge.title if challenge else "Exam score analysis", level=level,
-                challenge_id=challenge.id if challenge else None, status=ProjectStatus.submitted, submitted_at=now - timedelta(hours=6 + i),
-                description="Sample project for guest mode.",
-                documentation="Loaded a small dataset, cleaned missing values, and compared two simple models. Sample data only.",
-                repo_url="https://github.com/example/sample-project",
-            ))
-        if has_record:
-            db.add(SkillRecord(user_id=u.id, kind=SkillKind.competition, title="School science fair (sample)",
-                               description="Sample achievement waiting for review.", issued_by="Sample school",
-                               achieved_on=now - timedelta(days=30), verification_status=VerificationStatus.unverified))
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.execute(delete(User).where(mine))
+            samples.add_students(db, SAMPLES, domain=DOMAIN, is_guest=True)
+    except IntegrityError:
+        pass  # another guest signed in at the same moment and created them

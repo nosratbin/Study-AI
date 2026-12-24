@@ -20,6 +20,18 @@ const FILTERS = [
   { value: "skill_record.", label: "Achievements" },
   { value: "project.", label: "Projects" },
   { value: "support_", label: "MindCare support" },
+  { value: "contact_message.", label: "Contact messages" },
+  { value: "institution.", label: "Institutions" },
+  { value: "license.", label: "Licences" },
+  { value: "partner.", label: "Partners" },
+  { value: "plan.", label: "Plans" },
+  { value: "product.", label: "Products" },
+  { value: "payment.", label: "Payments" },
+  { value: "coupon.", label: "Coupons" },
+  { value: "scholarship.", label: "Scholarships" },
+  { value: "expense.", label: "Expenses" },
+  { value: "exam.", label: "Final exams" },
+  { value: "insight.", label: "Business insights" },
 ];
 
 const when = new Intl.DateTimeFormat("en-GB", {

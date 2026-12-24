@@ -23,6 +23,7 @@ import {
   Home,
   LifeBuoy,
   LogOut,
+  Mail,
   Map,
   Menu,
   Medal,
@@ -77,6 +78,7 @@ const NAV: NavItem[] = [
   { href: "/admin/billing", label: "Revenue", icon: Wallet, available: true, roles: ["admin"] },
   { href: "/admin/institutions", label: "Institutions", icon: Building2, available: true, roles: ["admin"] },
   { href: "/admin/announcements", label: "Announcements", icon: Megaphone, available: true, roles: ["admin"] },
+  { href: "/admin/messages", label: "Contact messages", icon: Mail, available: true, roles: ["admin"] },
   { href: "/admin/audit", label: "Audit log", icon: ScrollText, available: true, roles: ["admin"] },
   { href: "/admin/opportunities", label: "Verify opportunities", icon: ShieldCheck, available: true, roles: ["admin"] },
   { href: "/admin/achievements", label: "Verify achievements", icon: BadgeCheck, available: true, roles: ["admin"] },
@@ -134,7 +136,8 @@ export function RequireAuth({ children, allowIncompleteOnboarding = false }: { c
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
+  const path = usePathname();
+  const pathname = path.startsWith("/admin/partners") ? "/admin/institutions" : path; // a tab of Institutions, not a nav item
   const { user, logout } = useAuth();
   const router = useRouter();
   const [moreOpen, setMoreOpen] = useState(false);

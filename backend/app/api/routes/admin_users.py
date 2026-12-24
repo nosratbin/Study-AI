@@ -1,4 +1,4 @@
-"""Admin: platform dashboard, user management, audit log and announcements. Every change is audited."""
+"""Admin: platform dashboard, user management, contact messages, audit log and announcements. Every change is audited."""
 
 import uuid
 from datetime import UTC, datetime
@@ -10,17 +10,20 @@ from sqlalchemy.orm import selectinload
 from app.core.deps import AdminUser, DbSession
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip
-from app.models import AuditLog, Notification, Role, StudentProfile, TeacherProfile, User
+from app.models import AuditLog, ContactMessage, Notification, Role, StudentProfile, TeacherProfile, User
 from app.schemas.phase5 import (
     AdminDashboardOut,
     AnnouncementIn,
     AnnouncementOut,
     AuditOut,
+    ContactMessageOut,
+    ContactMessageUpdate,
     UserAdminOut,
     UserAdminUpdate,
     UserPage,
 )
 from app.services.guest import audience
+from app.services.notify import notify
 from app.services.opportunities import aware
 from app.services.staff_dashboard import audit_out, build_admin_dashboard, escape_like
 
@@ -49,7 +52,8 @@ def dashboard(admin: AdminUser, db: DbSession):
 
 @router.get("/users", response_model=UserPage)
 def users(admin: AdminUser, db: DbSession, q: str | None = Query(default=None, max_length=100), role: Role | None = Query(default=None),
-          active: bool | None = Query(default=None), limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0)):
+          active: bool | None = Query(default=None), teacher_verified: bool | None = Query(default=None),
+          limit: int = Query(default=50, ge=1, le=200), offset: int = Query(default=0, ge=0)):
     stmt = select(User).where(audience(admin))
     if q and q.strip():
         like = f"%{escape_like(q.strip())}%"
@@ -58,6 +62,8 @@ def users(admin: AdminUser, db: DbSession, q: str | None = Query(default=None, m
         stmt = stmt.where(User.role == role)
     if active is not None:
         stmt = stmt.where(User.is_active.is_(active))
+    if teacher_verified is not None:
+        stmt = stmt.where(User.role == Role.teacher, User.teacher_profile.has(TeacherProfile.is_verified.is_(teacher_verified)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.scalars(stmt.options(selectinload(User.student_profile), selectinload(User.teacher_profile))
                       .order_by(User.created_at.desc(), User.id).limit(limit).offset(offset)).all()
@@ -67,7 +73,7 @@ def users(admin: AdminUser, db: DbSession, q: str | None = Query(default=None, m
 @router.patch("/users/{user_id}", response_model=UserAdminOut)
 def update_user(user_id: uuid.UUID, body: UserAdminUpdate, request: Request, admin: AdminUser, db: DbSession):
     u = db.get(User, user_id)
-    if not u:
+    if not u or u.is_guest:  # guests aren't listed, and promoting one would hand a shared account real rights
         raise ApiError(404, "user_not_found", "User not found.")
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     if u.id == admin.id and ("role" in changes or changes.get("is_active") is False):
@@ -95,6 +101,9 @@ def update_user(user_id: uuid.UUID, body: UserAdminUpdate, request: Request, adm
         if u.teacher_profile.is_verified != changes["teacher_verified"]:
             details["teacher_verified"] = changes["teacher_verified"]
             u.teacher_profile.is_verified = changes["teacher_verified"]
+            if changes["teacher_verified"]:
+                notify(db, u.id, "Your teacher account is verified", "You can now see student progress, write courses and review projects.",
+                       link="/dashboard")
     if revoke:
         u.token_version += 1
     if details:
@@ -117,7 +126,7 @@ def audit(admin: AdminUser, db: DbSession, action: str | None = Query(default=No
 
 @router.post("/announcements", response_model=AnnouncementOut, status_code=201)
 def announce(body: AnnouncementIn, request: Request, admin: AdminUser, db: DbSession):
-    stmt = select(User.id).where(User.is_active.is_(True))
+    stmt = select(User.id).where(User.is_active.is_(True), User.is_guest.is_(False))
     if body.audience == "students":
         stmt = stmt.where(User.role == Role.student)
         if body.level:
@@ -134,3 +143,29 @@ def announce(body: AnnouncementIn, request: Request, admin: AdminUser, db: DbSes
            {"title": body.title, "audience": body.audience, "level": body.level, "sent": len(ids)})
     db.commit()
     return AnnouncementOut(sent=len(ids))
+
+
+# ---------- contact form ----------
+
+
+def _message_out(m: ContactMessage) -> ContactMessageOut:
+    return ContactMessageOut(id=str(m.id), name=m.name, email=m.email, subject=m.subject, message=m.message, handled=m.handled,
+                             created_at=aware(m.created_at))
+
+
+@router.get("/contact-messages", response_model=list[ContactMessageOut])
+def contact_messages(admin: AdminUser, db: DbSession, handled: bool = Query(default=False)):
+    order = ContactMessage.created_at.desc() if handled else ContactMessage.created_at  # longest wait first
+    return [_message_out(m) for m in db.scalars(select(ContactMessage).where(ContactMessage.handled.is_(handled)).order_by(order).limit(200))]
+
+
+@router.patch("/contact-messages/{message_id}", response_model=ContactMessageOut)
+def update_contact_message(message_id: uuid.UUID, body: ContactMessageUpdate, request: Request, admin: AdminUser, db: DbSession):
+    m = db.get(ContactMessage, message_id)
+    if not m:
+        raise ApiError(404, "message_not_found", "Message not found.")
+    if m.handled != body.handled:
+        m.handled = body.handled
+        _audit(db, request, admin, "contact_message.handled" if body.handled else "contact_message.reopened", "contact_message", m.id)
+        db.commit()
+    return _message_out(m)

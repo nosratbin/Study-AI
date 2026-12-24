@@ -165,12 +165,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function Line({ label, a, b, bold }: { label: string; a: number; b: number; bold?: boolean }) {
-  const fmt = (n: number) => (n < 0 ? `−${taka(-n)}` : taka(n));
   return (
     <TableRow className={bold ? "font-semibold text-ink" : undefined}>
       <TableCell>{label}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(a)}</TableCell>
-      <TableCell className="text-right tabular-nums text-muted">{fmt(b)}</TableCell>
+      <TableCell className="text-right tabular-nums">{taka(a)}</TableCell>
+      <TableCell className="text-right tabular-nums text-muted">{taka(b)}</TableCell>
     </TableRow>
   );
 }

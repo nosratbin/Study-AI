@@ -102,7 +102,7 @@ def review_queue(staff: VerifiedTeacherUser, db: DbSession):
 @router.post("/{project_id}/review", response_model=ProjectOut)
 def review(project_id: uuid.UUID, body: ReviewIn, request: Request, staff: VerifiedTeacherUser, db: DbSession):
     p = db.get(Project, project_id)
-    if not p or p.status != ProjectStatus.submitted:
+    if not p or p.status != ProjectStatus.submitted or db.get(User, p.user_id).is_guest != staff.is_guest:
         raise ApiError(404, "project_not_found", "No submitted project with that id.")
     if p.user_id == staff.id:
         raise ApiError(403, "forbidden", "You can't review your own project.")

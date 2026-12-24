@@ -15,7 +15,7 @@ from app.core.crypto import seal, unseal
 from app.core.deps import DbSession, StudentUser
 from app.core.errors import ApiError
 from app.core.rate_limit import limiter
-from app.models import MoodCheckin, SupportRequest, SupportResource
+from app.models import MoodCheckin, Role, SupportRequest, SupportResource, User
 from app.models.enums import SupportRequestStatus, VerificationStatus
 from app.schemas.growth import (
     CheckinCreated,
@@ -25,6 +25,7 @@ from app.schemas.growth import (
     SupportRequestOut,
     SupportResourceOut,
 )
+from app.services.notify import notify
 from app.services.opportunities import aware
 
 router = APIRouter(prefix="/mindcare", tags=["mindcare"])
@@ -103,6 +104,9 @@ def request_support(body: SupportRequestIn, user: StudentUser, db: DbSession):
     r = SupportRequest(user_id=user.id, topic=body.topic, message_enc=seal(body.message), preferred_contact=body.preferred_contact,
                        phone_enc=seal(body.phone), status=SupportRequestStatus.open)
     db.add(r)
+    if not user.is_guest:  # says only that someone is waiting: no name, topic or message outside MindCare
+        for admin_id in db.scalars(select(User.id).where(User.role == Role.admin, User.is_active.is_(True), User.is_guest.is_(False))).all():
+            notify(db, admin_id, "A student is waiting for support", "Open MindCare support to read the request and reply.", link="/admin/support")
     db.commit()
     return request_out(r)
 

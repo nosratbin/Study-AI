@@ -9,7 +9,7 @@ import { NumberAnimation } from "@/components/obsidian/number-animation";
 import type { BillingCycle, PaymentStatus, Plan, Quote } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export const taka = (n: number) => `৳${n.toLocaleString("en-IN")}`;
+export const taka = (n: number) => `${n < 0 ? "−" : ""}৳${Math.abs(n).toLocaleString("en-IN")}`;
 
 export const PAYMENT_TONE: Record<PaymentStatus, { status: AnimatedBadgeStatus; label: string }> = {
   paid: { status: "success", label: "Paid" },

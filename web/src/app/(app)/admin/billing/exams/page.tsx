@@ -73,7 +73,7 @@ function ExamCard({ exam: e, onChange }: { exam: AdminExam; onChange: (e: AdminE
           </AnimatedBadge>
         </CardTitle>
         <CardDescription>
-          {exam ? (e.academy_name ? `${e.academy_name} Academy exam` : `Verified certificate · ${e.course_title}`) : `Advanced practice test · ${e.topic}`}
+          {exam ? (e.academy_name ? `${e.academy_name} Academy exam` : `Verified certificate · ${e.course_title}`) : `Advanced practice test · ${e.topic.replace(/_/g, " ")}`}
           {` · ${e.questions.length} questions`}
           {e.time_limit_min && ` · ${e.time_limit_min} min`}
         </CardDescription>

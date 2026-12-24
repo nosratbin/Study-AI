@@ -181,6 +181,11 @@
   * {
     border-color: var(--color-border);
   }
+  /* A grid with only `lg:grid-cols-*` has one auto column on phones, which grows to fit a wide table or a
+     truncated line and scrolls the whole page sideways. Any grid-cols-* utility overrides this. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 html {

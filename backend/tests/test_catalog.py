@@ -103,12 +103,33 @@ def test_seeded_opportunities_are_verified_sourced_and_linked(client, db_session
     assert seed_opportunities(db_session) == len(OPPORTUNITIES)
     assert seed_opportunities(db_session) == 0
     rows = db_session.scalars(select(Opportunity)).all()
-    assert all(o.verification_status == VerificationStatus.verified and len(o.source_note or "") > 20 and o.tags
-               and o.official_url.startswith("https://") for o in rows)
+    assert all(len(o.source_note or "") > 20 and o.tags and o.official_url.startswith("https://") for o in rows)
+    waiting = [o for o in rows if o.verification_status != VerificationStatus.verified]
+    assert waiting and all("STILL TO CONFIRM" in o.source_note and o.verified_at is None for o in waiting)
+    hungary = next(o for o in rows if "Hungaricum" in o.title)
+    assert (hungary.deadline.year, hungary.deadline.month, hungary.deadline.day, hungary.deadline.hour) == (2027, 2, 1, 13)
     seed_catalog(db_session)
     student(client, interests=["ai", "python"])  # college
     hub = client.get("/api/opportunities").json()
     items = hub["items"] if isinstance(hub, dict) else hub
     assert any(o["tags"] for o in items)
+    assert not {o.title for o in waiting} & {o["title"] for o in items}
+
+
+def test_seeded_support_resources_stay_hidden_until_an_admin_verifies_them(client, db_session):
+    from app.seed_support import RESOURCES, seed_support
+
+    assert seed_support(db_session) == len(RESOURCES)
+    assert seed_support(db_session) == 0
+    student(client)
+    assert client.get("/api/mindcare/resources").json()["resources"] == []
+
+
+def test_catalog_courses_link_to_seeded_opportunities(client, db_session):
+    from app.seed_opportunities import seed_opportunities
+
+    seed_opportunities(db_session)
+    seed_catalog(db_session)
+    student(client, interests=["ai", "python"])  # college
     ml = client.get("/api/courses/ml-regression-classification-college").json()
     assert any("AI Olympiad" in o["title"] for o in ml["related_opportunities"])

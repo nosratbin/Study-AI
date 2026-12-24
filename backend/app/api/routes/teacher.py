@@ -35,7 +35,7 @@ from app.schemas.phase5 import (
 )
 from app.services.notify import clamp
 from app.services.opportunities import aware
-from app.services.staff_dashboard import build_teacher_dashboard, list_students, student_detail
+from app.services.staff_dashboard import build_teacher_dashboard, list_students, student_detail, visible_courses
 
 router = APIRouter(prefix="/teacher", tags=["teacher"])
 log = logging.getLogger(__name__)
@@ -76,6 +76,8 @@ def student(student_id: uuid.UUID, staff: VerifiedTeacherUser, db: DbSession):
 
 def _can_edit(user: User, c: Course) -> bool:
     # Unverified teachers get read-only course views; every mutating route also requires VerifiedTeacherUser.
+    if user.is_guest:  # shared and read-only: don't offer controls that would be refused
+        return False
     return user.role == Role.admin or (is_verified_staff(user) and c.created_by == user.id and not c.is_demo)
 
 
@@ -91,7 +93,7 @@ def _course_out(db, user: User, c: Course, detail: bool = False, *, authors: dic
     if not detail:
         return StaffCourse(**base)
     lessons = [StaffLesson(id=str(lesson.id), title=lesson.title, order_index=lesson.order_index, duration_min=lesson.duration_min,
-                           colab_url=lesson.colab_url, content_md=lesson.content_md) for lesson in c.lessons]
+                           colab_url=lesson.colab_url, module=lesson.module, content_md=lesson.content_md) for lesson in c.lessons]
     return StaffCourseDetail(**base, lessons=lessons)
 
 
@@ -102,11 +104,28 @@ def _course(db, course_id: uuid.UUID) -> Course:
     return c
 
 
-def _editable(db, user: User, course_id: uuid.UUID) -> Course:
+def _visible(db, user: User, course_id: uuid.UUID) -> Course:
+    """Same rule as `visible_courses`: another author's draft doesn't exist for this user."""
     c = _course(db, course_id)
+    if not c.is_published and c.created_by != user.id and (user.role != Role.admin or user.is_guest):
+        raise ApiError(404, "course_not_found", "Course not found.")
+    return c
+
+
+def _editable(db, user: User, course_id: uuid.UUID) -> Course:
+    c = _visible(db, user, course_id)
     if not _can_edit(user, c):
         raise ApiError(403, "forbidden", "Only the course's author or an admin can change it.")
     return c
+
+
+def _check_publishable(c: Course) -> None:
+    """Students never open a blank lesson: each one needs text or a notebook."""
+    if not c.lessons:
+        raise ApiError(422, "course_empty", "Add at least one lesson before publishing.")
+    blank = next((x for x in c.lessons if not (x.content_md or "").strip() and not x.colab_url), None)
+    if blank:
+        raise ApiError(422, "lesson_empty", f"“{blank.title}” has no content yet. Add text or a Colab notebook first.")
 
 
 def _slug(db, title: str, level: EducationLevel) -> str:
@@ -153,7 +172,7 @@ def _reindex() -> None:
 
 def _announce_course(db, c: Course) -> None:
     ids = db.scalars(select(User.id).join(StudentProfile, StudentProfile.user_id == User.id).where(
-        User.role == Role.student, User.is_active.is_(True), StudentProfile.education_level == c.level)).all()
+        User.role == Role.student, User.is_active.is_(True), User.is_guest.is_(False), StudentProfile.education_level == c.level)).all()
     if ids:
         now = datetime.now(UTC)
         db.execute(insert(Notification), [
@@ -163,7 +182,7 @@ def _announce_course(db, c: Course) -> None:
 
 @router.get("/courses", response_model=list[StaffCourse])
 def courses(staff: TeacherUser, db: DbSession, mine: bool = Query(default=False)):
-    q = select(Course).order_by(Course.level, Course.order_index, Course.title)
+    q = visible_courses(staff)
     if mine:
         q = q.where(Course.created_by == staff.id)
     rows = db.scalars(q).all()
@@ -187,7 +206,7 @@ def create_course(body: CourseIn, request: Request, staff: VerifiedTeacherUser, 
 
 @router.get("/courses/{course_id}", response_model=StaffCourseDetail)
 def get_course(course_id: uuid.UUID, staff: TeacherUser, db: DbSession):
-    return _course_out(db, staff, _course(db, course_id), detail=True)
+    return _course_out(db, staff, _visible(db, staff, course_id), detail=True)
 
 
 @router.patch("/courses/{course_id}", response_model=StaffCourseDetail)
@@ -197,8 +216,7 @@ def update_course(course_id: uuid.UUID, body: CourseUpdate, request: Request, st
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     was_published = c.is_published
     if changes.get("is_published") and not was_published:
-        if not c.lessons:
-            raise ApiError(422, "course_empty", "Add at least one lesson before publishing.")
+        _check_publishable(c)
     for k, v in changes.items():
         setattr(c, k, v)
     if changes:
@@ -236,6 +254,9 @@ def add_lesson(course_id: uuid.UUID, body: LessonIn, request: Request, staff: Ve
     lesson = Lesson(course_id=c.id, order_index=order, **body.model_dump())
     db.add(lesson)
     db.flush()
+    db.refresh(c)
+    if c.is_published:
+        _check_publishable(c)
     _audit(db, request, staff, "lesson.create", "lesson", lesson.id, {"course_id": str(c.id), "title": lesson.title})
     db.commit()
     db.refresh(c)
@@ -256,9 +277,11 @@ def update_lesson(lesson_id: uuid.UUID, body: LessonUpdate, request: Request, st
                   background: BackgroundTasks):
     lesson, c = _editable_lesson(db, staff, lesson_id)
     data = body.model_dump(exclude_unset=True)
-    changes = {k: v for k, v in data.items() if v is not None or k == "colab_url"}
+    changes = {k: v for k, v in data.items() if v is not None or k in ("colab_url", "module")}
     for k, v in changes.items():
         setattr(lesson, k, v)
+    if c.is_published and {"content_md", "colab_url"} & set(changes):
+        _check_publishable(c)
     if changes:
         _audit(db, request, staff, "lesson.update", "lesson", lesson.id, {"fields": sorted(changes)})
     db.commit()

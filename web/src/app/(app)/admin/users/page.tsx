@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { Alert, Badge, Button, Card, Input, LoadError, PageHeader, Select } from "@/components/ui";
@@ -20,12 +21,14 @@ import { levelLabel, timeAgo, type AdminUser, type Role, type UserPage } from "@
 
 const PAGE = 50;
 const ROLES: Role[] = ["student", "teacher", "admin"];
+/** "unverified" is teachers an admin hasn't verified yet; the dashboard links to it with ?role=unverified. */
+type RoleFilter = Role | "unverified" | "";
 
 export default function AdminUsersPage() {
   const { user: me } = useAuth();
   const [q, setQ] = useState("");
   const [query, setQuery] = useState("");
-  const [role, setRole] = useState<Role | "">("");
+  const [role, setRole] = useState<RoleFilter>(useSearchParams().get("role") === "unverified" ? "unverified" : "");
   const [active, setActive] = useState<"" | "true" | "false">("");
   const [page, setPage] = useState<UserPage | null>(null);
   const [offset, setOffset] = useState(0);
@@ -45,7 +48,8 @@ export default function AdminUsersPage() {
       offset: String(offset),
     });
     if (query) params.set("q", query);
-    if (role) params.set("role", role);
+    if (role === "unverified") params.set("teacher_verified", "false");
+    else if (role) params.set("role", role);
     if (active) params.set("active", active);
     return api<UserPage>(`/admin/users?${params}`);
   }, [query, role, active, offset]);
@@ -134,7 +138,7 @@ export default function AdminUsersPage() {
     <div className="space-y-6 animate-fade-up">
       <PageHeader
         title="Users"
-        subtitle="Change roles, verify teachers and deactivate accounts. Every change is recorded in the audit log and signs the user out."
+        subtitle="Change roles, verify teachers and deactivate accounts. Every change is recorded in the audit log. A new role or a deactivation signs the user out."
       />
 
       <form
@@ -155,13 +159,14 @@ export default function AdminUsersPage() {
         <label htmlFor="user-role" className="sr-only">
           Role
         </label>
-        <Select id="user-role" value={role} onChange={(e) => filter(setRole)(e.target.value as Role | "")} className="sm:w-36">
+        <Select id="user-role" value={role} onChange={(e) => filter(setRole)(e.target.value as RoleFilter)} className="sm:w-48">
           <option value="">All roles</option>
           {ROLES.map((r) => (
             <option key={r} value={r} className="capitalize">
               {r[0].toUpperCase() + r.slice(1)}s
             </option>
           ))}
+          <option value="unverified">Unverified teachers</option>
         </Select>
         <label htmlFor="user-active" className="sr-only">
           Status

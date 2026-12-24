@@ -29,8 +29,9 @@ export default function SubscriptionsPage() {
       <PageHeader title="Subscriptions" subtitle="Who joins, upgrades, renews and leaves, month by month. Scholarships aren't counted." />
       <AdminBillingNav />
 
+      <p className="-mb-3 text-sm text-muted">Last three full months. This month so far is in the chart.</p>
       <section aria-label="Last three full months" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat i={0} icon={UserPlus} label="New & returning" value={sum("new") + sum("reactivated")} note={`${sum("reactivated")} came back · last 3 months`} />
+        <Stat i={0} icon={UserPlus} label="New & returning" value={sum("new") + sum("reactivated")} note={`${sum("reactivated")} came back`} />
         <Stat i={1} icon={ArrowUpRight} label="Upgrades" value={sum("upgrades")} note={`+${taka(sum("expansion_mrr"))} MRR`} />
         <Stat i={2} icon={UserMinus} label="Churned" value={sum("churned")} note={`−${taka(sum("churned_mrr"))} MRR`} />
         <Stat i={3} icon={Repeat} label="Renewals" value={sum("renewals")} note={`${sum("downgrades")} downgraded`} />

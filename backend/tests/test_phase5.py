@@ -166,13 +166,18 @@ def test_course_authoring_ownership_publish_and_announce(client, db_session):
     c = client.put(f"/api/teacher/courses/{c['id']}/lesson-order", json={"lesson_ids": ids[::-1]}, headers=t).json()
     assert [x["title"] for x in c["lessons"]] == ["Better prompts", "What is a prompt"]
 
-    # other teachers can't edit; nobody but admins edits demo courses
-    assert client.patch(f"/api/teacher/courses/{c['id']}", json={"title": "Hijack"}, headers=t2).status_code == 403
-    assert client.patch(f"/api/teacher/lessons/{ids[0]}", json={"title": "Hijack"}, headers=t2).status_code == 403
+    # another teacher's draft doesn't exist for you; nobody but admins edits demo courses
+    assert client.patch(f"/api/teacher/courses/{c['id']}", json={"title": "Hijack"}, headers=t2).status_code == 404
+    assert client.patch(f"/api/teacher/lessons/{ids[0]}", json={"title": "Hijack"}, headers=t2).status_code == 404
     demo = next(x for x in client.get("/api/teacher/courses", headers=t).json() if x["is_demo"])
     assert not demo["can_edit"]
     assert client.patch(f"/api/teacher/courses/{demo['id']}", json={"title": "Edited"}, headers=t).status_code == 403
     assert client.patch(f"/api/teacher/courses/{demo['id']}", json={"estimated_hours": 3}, headers=admin).status_code == 200
+
+    # a blank lesson can't go live
+    r = client.patch(f"/api/teacher/courses/{c['id']}", json={"is_published": True}, headers=t)
+    assert r.status_code == 422 and r.json()["error"]["code"] == "lesson_empty" and "Better prompts" in r.json()["error"]["message"]
+    client.patch(f"/api/teacher/lessons/{ids[1]}", json={"content_md": "# Be specific"}, headers=t)
 
     # publish -> visible to students + one announcement; republish doesn't announce again
     long_title = "A" * 200
@@ -296,7 +301,7 @@ def test_unverified_teacher_cannot_edit_live_courses_or_review_projects(client, 
     seed_courses(db_session)
     t, tu = teacher(db_session)
     c = client.post("/api/teacher/courses", json={"title": "Live course", "level": "college"}, headers=t).json()
-    c = client.post(f"/api/teacher/courses/{c['id']}/lessons", json={"title": "One"}, headers=t).json()
+    c = client.post(f"/api/teacher/courses/{c['id']}/lessons", json={"title": "One", "content_md": "# One"}, headers=t).json()
     client.patch(f"/api/teacher/courses/{c['id']}", json={"is_published": True}, headers=t)
     tu.teacher_profile.is_verified = False  # an admin revoked verification
     db_session.commit()

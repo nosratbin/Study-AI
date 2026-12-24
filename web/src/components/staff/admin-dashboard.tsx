@@ -2,17 +2,22 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, BadgeCheck, ClipboardList, GraduationCap, ShieldCheck, UserPlus, Users, UserX } from "lucide-react";
+import { Activity, BadgeCheck, ClipboardList, GraduationCap, LifeBuoy, Mail, ShieldCheck, UserCheck, UserPlus, Users, UserX, type LucideIcon } from "lucide-react";
 import { ButtonLink, Card, LoadError, PageHeader } from "@/components/ui";
 import { DashboardSkeleton } from "@/components/staff/teacher-dashboard";
 import { DayChart, LabelBars, StatTile } from "@/components/staff/charts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/vengeance/tabs";
 import { api, ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { LEVELS, timeAgo, type AdminDashboard as Data } from "@/lib/types";
+import { useApi } from "@/lib/use-api";
 
 export function AdminDashboard() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
+  // Its own request: dashboard numbers never touch MindCare tables. Guests can't open that inbox.
+  const support = useApi<{ open: number; oldest_at: string | null }>(user && !user.is_guest ? "/admin/support-requests/summary" : null);
 
   const fetchData = useCallback(
     () => api<Data>("/admin/dashboard").then(setData, (e) => setError(e instanceof ApiError ? e.message : "Could not load the dashboard.")),
@@ -35,7 +40,26 @@ export function AdminDashboard() {
   if (!data) return <DashboardSkeleton />;
 
   const { stats, queues, content } = data;
-  const queueItems = [
+  const queueItems: { label: string; value: number | null; href: string; icon: LucideIcon; note?: string }[] = [
+    {
+      label: "MindCare requests open",
+      value: support.data?.open ?? null,
+      href: "/admin/support",
+      icon: LifeBuoy,
+      note: support.data?.oldest_at ? `Oldest sent ${timeAgo(support.data.oldest_at)}` : undefined,
+    },
+    {
+      label: "Contact messages waiting",
+      value: queues.messages_open,
+      href: "/admin/messages",
+      icon: Mail,
+    },
+    {
+      label: "Teachers to verify",
+      value: queues.teachers_unverified,
+      href: "/admin/users?role=unverified",
+      icon: UserCheck,
+    },
     {
       label: "Opportunities to verify",
       value: queues.opportunities_pending,
@@ -79,13 +103,13 @@ export function AdminDashboard() {
 
       <section aria-label="Users" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatTile label="Students" value={stats.students} icon={GraduationCap} />
-        <StatTile label="Teachers and admins" value={stats.teachers + stats.admins} icon={Users} hint={`${stats.teachers} teachers · ${stats.admins} admins`} />
+        <StatTile label="Teachers and admins" value={stats.teachers + stats.admins} icon={Users} hint={`${stats.teachers} ${stats.teachers === 1 ? "teacher" : "teachers"} · ${stats.admins} ${stats.admins === 1 ? "admin" : "admins"}`} />
         <StatTile label="Active this week" value={stats.active_7d} icon={Activity} />
         <StatTile label="New in 30 days" value={stats.new_30d} icon={UserPlus} hint={stats.deactivated ? `${stats.deactivated} deactivated` : undefined} />
       </section>
 
-      <section aria-label="Work queues" className="grid gap-3 sm:grid-cols-3">
-        {queueItems.map(({ label, value, href, icon: Icon }) => (
+      <section aria-label="Work queues" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {queueItems.map(({ label, value, href, icon: Icon, note }) => (
           <Link
             key={href}
             href={href}
@@ -101,8 +125,9 @@ export function AdminDashboard() {
               <Icon className="size-5" aria-hidden />
             </span>
             <span>
-              <span className="block text-xl font-bold tabular-nums">{value}</span>
+              <span className="block text-xl font-bold tabular-nums">{value ?? "—"}</span>
               <span className="block text-xs text-muted">{label}</span>
+              {note && <span className="block text-xs font-medium text-brand-600">{note}</span>}
             </span>
           </Link>
         ))}

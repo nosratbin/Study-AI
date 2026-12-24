@@ -236,6 +236,12 @@ def _portal(db, user: User, institution_id: uuid.UUID | None, *, admin_only: boo
 InstitutionId = Query(default=None)
 
 
+def _cell(v: str | None) -> str:
+    """Names are typed by students, and spreadsheets run cells that start with these characters as formulas."""
+    v = v or ""
+    return f"'{v}" if v.lstrip().startswith(("=", "+", "-", "@")) or v.startswith(("\t", "\r")) else v
+
+
 def _assignment_out(a: dict) -> AssignmentOut:
     return AssignmentOut(**{k: v for k, v in a.items() if k != "done_by"})
 
@@ -282,7 +288,7 @@ def portal_students_csv(staff: TeacherUser, db: DbSession, institution_id: uuid.
     w.writerow(["Name", "Class or year", "Level", "Lessons completed", "Courses completed", "Average assessment %",
                 "Projects submitted", "Assigned courses completed", "Last active"])
     for r in _portal_rows(db, inst):
-        w.writerow([r.full_name, r.class_or_year or "", r.education_level or "", r.lessons_completed, r.courses_completed,
+        w.writerow([_cell(r.full_name), _cell(r.class_or_year), r.education_level or "", r.lessons_completed, r.courses_completed,
                     "" if r.avg_assessment is None else r.avg_assessment, r.projects_submitted, r.assignments_done,
                     r.last_active.date().isoformat() if r.last_active else ""])
     name = "".join(c if c.isalnum() else "-" for c in inst.name.lower()).strip("-")[:40] or "institution"

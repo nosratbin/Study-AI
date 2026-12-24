@@ -255,7 +255,7 @@ def mark_paid(db: Session, payment: Payment, *, provider_ref: str | None = None,
         from app.services.commerce import grant  # commerce imports this module
 
         grant(db, payment)
-        _invoice(db, payment, user, now, now, now)
+        issue_invoice(db, payment, user, now, now, now)
         notify(db, payment.user_id, f"Purchase complete: {payment.product.name}",
                f"Payment of ৳{payment.amount:,} received. Your invoice is ready.", kind="info", link="/billing")
         db.commit()
@@ -283,14 +283,14 @@ def mark_paid(db: Session, payment: Payment, *, provider_ref: str | None = None,
     payment.subscription_id = sub.id
 
     plan = payment.plan
-    _invoice(db, payment, user, now, start, period_end(start, payment.billing_cycle))
+    issue_invoice(db, payment, user, now, start, period_end(start, payment.billing_cycle))
     notify(db, payment.user_id, f"You're on {plan.name}",
            f"Payment of ৳{payment.amount:,} received. Your invoice is ready.", kind="info", link="/billing")
     db.commit()
     return payment
 
 
-def _invoice(db: Session, payment: Payment, user: User, now: datetime, start: datetime, end: datetime) -> None:
+def issue_invoice(db: Session, payment: Payment, user: User, now: datetime, start: datetime, end: datetime) -> None:
     db.add(Invoice(
         number=f"INV-{now:%Y%m}-{payment.tran_id[-8:]}", user_id=payment.user_id, payment_id=payment.id,
         plan_name=payment.item_name, billing_cycle=payment.billing_cycle, amount=payment.amount, currency=payment.currency,
