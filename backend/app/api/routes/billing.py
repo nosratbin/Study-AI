@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.core.deps import AdminUser, CurrentUser, DbSession, StudentUser
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip, rate_limit
+from app.db.base import patch_fields
 from app.models import AuditLog, Coupon, CouponRedemption, Expense, InstitutionLicense, Invoice, Partner, Payment, ScholarshipGrant, Subscription, SubscriptionPlan, User
 from app.models.enums import ExpenseCategory, PaymentProvider, PaymentStatus, Role, SubscriptionStatus
 from app.schemas.billing import (
@@ -239,7 +240,7 @@ def admin_update_plan(plan_id: uuid.UUID, body: PlanUpdate, request: Request, ad
     plan = db.get(SubscriptionPlan, plan_id)
     if not plan:
         raise ApiError(404, "plan_not_found", "Plan not found.")
-    changes = body.model_dump(exclude_unset=True)
+    changes = patch_fields(body, SubscriptionPlan)
     if plan.slug == svc.FREE_SLUG and (changes.get("is_active") is False or changes.get("price_monthly") or changes.get("price_yearly")):
         raise ApiError(400, "free_plan_locked", "The Free plan must stay active and free.")
     if "features" in changes:
@@ -330,9 +331,15 @@ def refund_payment(payment_id: uuid.UUID, body: RefundIn, request: Request, admi
 # ---------- admin: coupons ----------
 
 
-def coupon_out(db, c: Coupon) -> CouponOut:
-    n, total = db.execute(select(func.count(), func.coalesce(func.sum(CouponRedemption.discount_amount), 0))
-                          .where(CouponRedemption.coupon_id == c.id)).one()
+def _redemptions(db, ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[int, int]]:
+    """How often each coupon was used, and how much it gave away."""
+    return {cid: (n, total) for cid, n, total in db.execute(
+        select(CouponRedemption.coupon_id, func.count(), func.coalesce(func.sum(CouponRedemption.discount_amount), 0))
+        .where(CouponRedemption.coupon_id.in_(ids)).group_by(CouponRedemption.coupon_id))}
+
+
+def coupon_out(db, c: Coupon, used: dict | None = None) -> CouponOut:
+    n, total = (_redemptions(db, [c.id]) if used is None else used).get(c.id, (0, 0))
     return CouponOut(id=str(c.id), code=c.code, description=c.description, kind=c.kind, value=c.value,
                      plan_slugs=list(c.plan_slugs or []), cycles=list(c.cycles or []), max_redemptions=c.max_redemptions,
                      per_user_limit=c.per_user_limit, starts_at=aware(c.starts_at), ends_at=aware(c.ends_at), is_active=c.is_active,
@@ -341,7 +348,9 @@ def coupon_out(db, c: Coupon) -> CouponOut:
 
 @admin_router.get("/coupons", response_model=list[CouponOut])
 def list_coupons(admin: AdminUser, db: DbSession):
-    return [coupon_out(db, c) for c in db.scalars(select(Coupon).order_by(Coupon.created_at.desc()))]
+    rows = db.scalars(select(Coupon).order_by(Coupon.created_at.desc())).all()
+    used = _redemptions(db, [c.id for c in rows])
+    return [coupon_out(db, c, used) for c in rows]
 
 
 @admin_router.post("/coupons", response_model=CouponOut, status_code=201)
@@ -363,7 +372,7 @@ def update_coupon(coupon_id: uuid.UUID, body: CouponUpdate, request: Request, ad
     c = db.get(Coupon, coupon_id)
     if not c:
         raise ApiError(404, "coupon_not_found", "Coupon not found.")
-    changes = body.model_dump(exclude_unset=True)
+    changes = patch_fields(body, Coupon)
     if "cycles" in changes:
         changes["cycles"] = [x.value for x in body.cycles or []]
     for k, v in changes.items():
@@ -390,7 +399,11 @@ def scholarship_out(db, g: ScholarshipGrant) -> ScholarshipOut:
 
 @admin_router.get("/scholarships", response_model=list[ScholarshipOut])
 def list_scholarships(admin: AdminUser, db: DbSession):
-    return [scholarship_out(db, g) for g in db.scalars(select(ScholarshipGrant).order_by(ScholarshipGrant.created_at.desc()).limit(200))]
+    # The student and subscription come along, so scholarship_out's db.get finds them in the session.
+    rows = db.execute(select(ScholarshipGrant, User, Subscription).join(User, User.id == ScholarshipGrant.user_id)
+                      .outerjoin(Subscription, Subscription.id == ScholarshipGrant.subscription_id)
+                      .order_by(ScholarshipGrant.created_at.desc()).limit(200)).all()
+    return [scholarship_out(db, g) for g, _, _ in rows]
 
 
 @admin_router.post("/scholarships", response_model=ScholarshipOut, status_code=201)
@@ -460,7 +473,7 @@ def update_expense(expense_id: uuid.UUID, body: ExpenseUpdate, request: Request,
     e = db.get(Expense, expense_id)
     if not e:
         raise ApiError(404, "expense_not_found", "Expense not found.")
-    changes = body.model_dump(exclude_unset=True)
+    changes = patch_fields(body, Expense)
     for k, v in changes.items():
         setattr(e, k, v)
     _audit_any(db, request, admin, "expense.update", "expense", str(e.id), {"changed": sorted(changes)})

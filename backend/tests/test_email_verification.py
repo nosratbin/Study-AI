@@ -154,6 +154,32 @@ def test_resend_api_sends_over_https(client, monkeypatch):
     assert client.get("/api/health").json()["integrations"]["email"] is True
 
 
+def test_many_emails_go_in_batches_and_survive_a_rate_limit_and_a_refused_batch(monkeypatch):
+    import json
+
+    import httpx
+
+    from app.core.config import get_settings
+    from app.services import email
+
+    monkeypatch.setattr(get_settings(), "resend_api_key", "re_test_key")
+    monkeypatch.setattr(get_settings(), "smtp_from", "My App <no-reply@example.com>")
+    waits, calls = [], []
+    monkeypatch.setattr(email.time, "sleep", waits.append)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append((request.url.path, len(body) if isinstance(body, list) else body["to"][0]))
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"retry-after": "2"})
+        return httpx.Response(422 if isinstance(body, list) and len(body) < 100 else 200, json={})
+
+    monkeypatch.setattr(email, "_client", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
+    email.send_many([email.Mail(to=f"s{i}@example.com", subject="Hi", text="t", html="h") for i in range(102)])
+    assert calls == [("/emails/batch", 100), ("/emails/batch", 100), ("/emails/batch", 2), ("/emails", "s100@example.com"), ("/emails", "s101@example.com")]
+    assert waits == [2]
+
+
 def _forgot(client, email=EMAIL):
     return client.post("/api/auth/password/forgot", json={"email": email})
 

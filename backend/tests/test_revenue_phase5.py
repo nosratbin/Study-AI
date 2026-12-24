@@ -438,12 +438,18 @@ def test_admin_exam_review_shows_keys_and_guards_publishing(client, db_session, 
     assert r.status_code == 200
     r = client.patch(f"/api/admin/exams/{ex['id']}", json={"is_published": True}, headers=admin)
     assert r.status_code == 200 and r.json()["is_published"]
+    r = client.patch(f"/api/admin/exams/{ex['id']}", json={"pass_percent": None}, headers=admin)  # any score would pass
+    assert r.status_code == 409 and r.json()["error"]["code"] == "pass_mark_required"
+    r = client.patch(f"/api/admin/exam-questions/{q['id']}", json={"options": None, "correct_option": None}, headers=admin)
+    assert r.status_code == 200 and r.json()["questions"][0]["options"] == q["options"]
 
     products = client.get("/api/admin/products", headers=admin).json()
     p = next(p for p in products if p["slug"] == "verified-certificate")
     r = client.patch(f"/api/admin/products/{p['id']}", json={"price": 5}, headers=admin)
     assert r.status_code == 422  # below the gateway minimum
     assert client.patch(f"/api/admin/products/{p['id']}", json={"price": 349}, headers=admin).json()["price"] == 349
+    r = client.patch(f"/api/admin/products/{p['id']}", json={"price": None, "name": None}, headers=admin)
+    assert r.status_code == 200 and r.json()["price"] == 349
     logout(client)
     student(client, email="s2@example.com")
     assert client.get("/api/admin/exams").status_code == 403

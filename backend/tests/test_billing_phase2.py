@@ -313,3 +313,18 @@ def test_phase2_admin_routes_are_admin_only(client, db_session, plans):
         assert client.get(path).status_code == 403, path
     assert client.post("/api/admin/expenses", json={"category": "other", "description": "x y", "amount": 1,
                                                     "incurred_on": "2026-01-01"}).status_code == 403
+
+
+def test_null_leaves_required_fields_alone_and_clears_optional_ones(client, db_session):
+    seed_plans(db_session)
+    admin = staff(db_session)
+    c = coupon(client, admin, max_redemptions=5)
+    r = client.patch(f"/api/admin/coupons/{c['id']}", headers=admin, json={"per_user_limit": None, "is_active": None, "max_redemptions": None})
+    assert r.status_code == 200 and r.json()["is_active"] and r.json()["max_redemptions"] is None
+    e = client.post("/api/admin/expenses", headers=admin, json={"category": "hosting", "description": "Server", "vendor": "Host", "amount": 500,
+                                                               "incurred_on": "2026-01-05"}).json()
+    r = client.patch(f"/api/admin/expenses/{e['id']}", headers=admin, json={"amount": None, "vendor": None})
+    assert r.status_code == 200 and r.json()["amount"] == 500 and r.json()["vendor"] is None
+    plan = client.get("/api/admin/plans", headers=admin).json()[1]
+    r = client.patch(f"/api/admin/plans/{plan['id']}", headers=admin, json={"name": None, "limits": None, "features": None})
+    assert r.status_code == 200 and r.json()["name"] == plan["name"] and r.json()["features"] == plan["features"]

@@ -123,8 +123,15 @@ def test_payment_invoice_renew_cancel(client, db_session, plans):
     assert nxt["seats"] == 12 and nxt["amount"] == 24000 and nxt["paid_at"] is None and nxt["renewed_from_id"] == lic["id"]
     assert client.post(f"/api/admin/licenses/{lic['id']}/renew", headers=admin, json={}).json()["error"]["code"] == "already_renewed"
 
+    r = client.patch(f"/api/admin/licenses/{lic['id']}", headers=admin, json={"ends_on": nxt["ends_on"]})  # would run over the renewal
+    assert r.status_code == 409 and r.json()["error"]["code"] == "license_overlap"
+    listed = client.get("/api/admin/institutions?q=model_school", headers=admin).json()
+    assert listed == []  # "_" is a letter here, not a wildcard
+    assert client.get("/api/admin/institutions?q=model", headers=admin).json()[0]["license"]["id"] == lic["id"]
+
     c = client.post(f"/api/admin/licenses/{nxt['id']}/cancel", headers=admin).json()
     assert c["state"] == "canceled"
+    assert client.patch(f"/api/admin/licenses/{lic['id']}", headers=admin, json={"ends_on": nxt["ends_on"]}).status_code == 200
     detail = client.get(f"/api/admin/institutions/{inst['id']}", headers=admin).json()
     assert len(detail["licenses"]) == 2 and detail["staff_members"][0]["role"] == "admin"
 

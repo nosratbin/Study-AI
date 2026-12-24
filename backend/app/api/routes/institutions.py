@@ -72,8 +72,8 @@ from app.schemas.phase5 import StudentDetail
 from app.services import billing
 from app.services import institutions as svc
 from app.services.billing import aware
-from app.services.email import Mail, send
-from app.services.staff_dashboard import _student_rows, student_detail
+from app.services.email import Mail, send_many
+from app.services.staff_dashboard import _student_rows, escape_like, student_detail
 
 router = APIRouter(prefix="/institution", tags=["institution"])
 admin_router = APIRouter(prefix="/admin", tags=["admin-institutions"])
@@ -119,9 +119,9 @@ def _counts(db, ids: list[uuid.UUID]) -> tuple[dict, dict, dict]:
     return students, staff, invites
 
 
-def admin_out(db, i: Institution, counts: tuple[dict, dict, dict] | None = None) -> dict:
+def admin_out(db, i: Institution, counts: tuple[dict, dict, dict] | None = None, licenses: dict | None = None) -> dict:
     students, staff, invites = counts or _counts(db, [i.id])
-    lic = svc.active_license(db, i.id)
+    lic = svc.active_license(db, i.id) if licenses is None else licenses.get(i.id)
     return dict(
         **summary(i).model_dump(), website=i.website, contact_name=i.contact_name, contact_email=i.contact_email,
         contact_phone=i.contact_phone, notes=i.notes, verified_at=aware(i.verified_at), join_code=i.join_code,
@@ -346,8 +346,7 @@ def bulk_invite(body: BulkInviteIn, request: Request, staff: TeacherUser, db: Db
     out = svc.bulk_invite(db, inst, emails, body.role, staff)
     _audit(db, request, staff, "institution.invite", "institution", inst.id, {"role": body.role.value, "count": len(out["invited"])})
     db.commit()
-    for email in out["invited"]:
-        tasks.add_task(send, _invite_mail(inst, staff, email, body.role))
+    tasks.add_task(send_many, [_invite_mail(inst, staff, email, body.role) for email in out["invited"]])
     lic = svc.active_license(db, inst.id)
     return BulkInviteOut(**out, seats_left=max(0, lic.seats - svc.seats_used(db, inst.id)) if lic else None)
 
@@ -432,7 +431,7 @@ def remove_assignment(assignment_id: uuid.UUID, request: Request, staff: Teacher
 @router.get("/licenses/{license_id}/invoice", response_model=LicenseInvoiceOut)
 def license_invoice(license_id: uuid.UUID, user: CurrentUser, db: DbSession):
     lic = db.get(InstitutionLicense, license_id)
-    allowed = lic and (user.role == Role.admin or (
+    allowed = lic and ((user.role == Role.admin and not user.is_guest) or (
         (m := svc.membership(db, user.id)) and m.institution_id == lic.institution_id and m.role == MemberRole.admin))
     if not allowed:
         raise ApiError(404, "invoice_not_found", "Invoice not found.")
@@ -465,12 +464,13 @@ def list_institutions(admin: AdminUser, db: DbSession, q: str | None = Query(def
                       status: InstitutionStatus | None = Query(default=None)):
     stmt = select(Institution).order_by(Institution.name)
     if q and q.strip():
-        stmt = stmt.where(Institution.name.ilike(f"%{q.strip()}%"))
+        stmt = stmt.where(Institution.name.ilike(f"%{escape_like(q.strip())}%", escape="\\"))
     if status:
         stmt = stmt.where(Institution.status == status)
     rows = db.scalars(stmt.limit(500)).all()
-    counts = _counts(db, [i.id for i in rows])
-    return [InstitutionAdminOut(**admin_out(db, i, counts)) for i in rows]
+    ids = [i.id for i in rows]
+    counts, licenses = _counts(db, ids), svc.active_licenses(db, ids)
+    return [InstitutionAdminOut(**admin_out(db, i, counts, licenses)) for i in rows]
 
 
 @admin_router.post("/institutions", response_model=InstitutionDetailOut, status_code=201)
@@ -547,11 +547,7 @@ def create_license(institution_id: uuid.UUID, body: LicenseIn, request: Request,
     plan = billing.plan_by_slug(db, body.plan_slug)
     if not plan or plan.slug == billing.FREE_SLUG:
         raise ApiError(404, "plan_not_found", "Pick a paid plan.", details=[{"field": "plan_slug", "message": "Pick a paid plan"}])
-    overlap = db.scalar(select(InstitutionLicense.id).where(
-        InstitutionLicense.institution_id == i.id, InstitutionLicense.canceled_at.is_(None),
-        InstitutionLicense.starts_on <= body.ends_on, InstitutionLicense.ends_on >= body.starts_on))
-    if overlap:
-        raise ApiError(409, "license_overlap", "Another licence covers some of these dates. Change or renew that one instead.")
+    svc.check_no_overlap(db, i.id, body.starts_on, body.ends_on)
     lic = InstitutionLicense(institution_id=i.id, plan_id=plan.id, seats=body.seats, amount=body.amount, starts_on=body.starts_on,
                              ends_on=body.ends_on, contract_ref=body.contract_ref or None, note=body.note or None, created_by=admin.id)
     db.add(lic)
@@ -571,6 +567,8 @@ def update_license(license_id: uuid.UUID, body: LicenseUpdate, request: Request,
     if data.get("ends_on") and data["ends_on"] < lic.starts_on:
         raise ApiError(422, "invalid_dates", "The licence must end on or after its start date.",
                        details=[{"field": "ends_on", "message": "Must be on or after the start date"}])
+    if data.get("ends_on") and data["ends_on"] > lic.ends_on and not lic.canceled_at:
+        svc.check_no_overlap(db, lic.institution_id, lic.starts_on, data["ends_on"], ignore=lic.id)
     for k, v in data.items():
         if v is not None or k in ("contract_ref", "note"):
             setattr(lic, k, v)

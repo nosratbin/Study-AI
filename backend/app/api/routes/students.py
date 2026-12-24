@@ -78,8 +78,8 @@ def update_profile(body: ProfileUpdateIn, user: StudentUser, db: DbSession):
     for field in ("education_level", "preferred_language"):
         if field in data and data[field] is None:
             raise ApiError(422, "validation_error", f"{field} cannot be empty.")
-    if "interests" in data and data["interests"] is not None:
-        data["interests"] = sorted({i.lower() for i in data["interests"]})
+    if "interests" in data:
+        data["interests"] = sorted({i.lower() for i in data["interests"] or []})
     for k, v in data.items():
         setattr(p, k, v)
     db.commit()

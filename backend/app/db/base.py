@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from pydantic import BaseModel
 from sqlalchemy import DateTime, MetaData, Uuid
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -20,6 +21,12 @@ def utcnow() -> datetime:
 
 class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING)
+
+
+def patch_fields(body: BaseModel, model: type[Base]) -> dict:
+    """The fields a PATCH body sent. A null means "no change" when the column can't be empty, and clears it otherwise."""
+    cols = model.__table__.c
+    return {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k not in cols or cols[k].nullable}
 
 
 class IdMixin:

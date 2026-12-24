@@ -78,6 +78,26 @@ def active_license(db: Session, institution_id: uuid.UUID, on: date | None = Non
     ).order_by(InstitutionLicense.starts_on.desc()))
 
 
+def active_licenses(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, InstitutionLicense]:
+    """`active_license` for many institutions in one query."""
+    on = today()
+    rows = db.scalars(select(InstitutionLicense).where(
+        InstitutionLicense.institution_id.in_(ids), InstitutionLicense.canceled_at.is_(None),
+        InstitutionLicense.starts_on <= on, InstitutionLicense.ends_on >= on).order_by(InstitutionLicense.starts_on))
+    return {lic.institution_id: lic for lic in rows}  # later rows win: the newest licence
+
+
+def check_no_overlap(db: Session, institution_id: uuid.UUID, starts_on: date, ends_on: date, ignore: uuid.UUID | None = None) -> None:
+    """Two licences at once would count the same students' plan, and its revenue, twice."""
+    stmt = select(InstitutionLicense.id).where(
+        InstitutionLicense.institution_id == institution_id, InstitutionLicense.canceled_at.is_(None),
+        InstitutionLicense.starts_on <= ends_on, InstitutionLicense.ends_on >= starts_on)
+    if ignore:
+        stmt = stmt.where(InstitutionLicense.id != ignore)
+    if db.scalar(stmt.limit(1)):
+        raise ApiError(409, "license_overlap", "Another licence covers some of these dates. Change or renew that one instead.")
+
+
 def _plus_months(d: date, months: int) -> date:
     return add_months(datetime(d.year, d.month, d.day, tzinfo=UTC), months).date()
 
@@ -192,6 +212,8 @@ def covering_licenses(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID,
 def _check_can_join(db: Session, user: User, inst: Institution, role: MemberRole) -> None:
     if user.is_guest:
         raise ApiError(403, "guest_read_only", "Guest accounts can't join an institution. Create a free account first.")
+    if role == MemberRole.student:  # one join at a time per institution, so two students can't both take the last seat
+        db.execute(select(Institution.id).where(Institution.id == inst.id).with_for_update(key_share=True))
     current = membership(db, user.id)
     if current:
         if current.institution_id == inst.id:

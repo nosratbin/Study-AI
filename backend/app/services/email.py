@@ -8,6 +8,7 @@ tests read to get verification codes. Production never pretends: callers check s
 import logging
 import smtplib
 import ssl
+import time
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import make_msgid
@@ -19,6 +20,7 @@ from app.core.config import get_settings
 log = logging.getLogger("iccheghuri.email")
 
 RESEND_URL = "https://api.resend.com/emails"
+RESEND_BATCH = 100  # most emails Resend takes in one call
 
 
 def _client() -> httpx.Client:
@@ -52,12 +54,49 @@ def send(mail: Mail) -> None:
         _send_smtp(mail)
 
 
+def send_many(mails: list[Mail]) -> None:
+    """Deliver many messages, such as an institution's invites. One request each would run into Resend's rate limit."""
+    s = get_settings()
+    if not (s.email_enabled and s.resend_api_key):
+        for mail in mails:
+            send(mail)
+        return
+    for i in range(0, len(mails), RESEND_BATCH):
+        _send_resend_batch(mails[i:i + RESEND_BATCH])
+
+
+def _send_resend_batch(mails: list[Mail]) -> None:
+    def post() -> httpx.Response:
+        with _client() as http:
+            return http.post(f"{RESEND_URL}/batch", json=[_resend_body(m) for m in mails],
+                             headers={"Authorization": f"Bearer {get_settings().resend_api_key}"})
+
+    try:
+        r = post()
+        if r.status_code == 429:
+            wait = r.headers.get("retry-after", "")
+            time.sleep(min(int(wait), 10) if wait.isdigit() else 1)
+            r = post()
+    except httpx.HTTPError:  # it may have arrived, so sending again could mail everyone twice
+        log.exception("Sending a batch of %s emails failed", len(mails))
+        return
+    if r.status_code in (400, 422):  # one address Resend refuses must not stop the others
+        log.warning("Resend refused a batch of %s emails, sending them one by one: %s", len(mails), r.text[:500])
+        for mail in mails:
+            _send_resend(mail)
+    elif r.status_code >= 400:
+        log.error("Sending a batch of %s emails failed: Resend %s %s", len(mails), r.status_code, r.text[:500])
+
+
+def _resend_body(mail: Mail) -> dict:
+    return {"from": get_settings().smtp_from, "to": [mail.to], "subject": mail.subject, "text": mail.text, "html": mail.html}
+
+
 def _send_resend(mail: Mail) -> None:
     s = get_settings()
-    body = {"from": s.smtp_from, "to": [mail.to], "subject": mail.subject, "text": mail.text, "html": mail.html}
     try:
         with _client() as http:
-            r = http.post(RESEND_URL, json=body, headers={"Authorization": f"Bearer {s.resend_api_key}"})
+            r = http.post(RESEND_URL, json=_resend_body(mail), headers={"Authorization": f"Bearer {s.resend_api_key}"})
         if r.status_code >= 400:
             # Resend's error body names the problem (unverified domain, bad key) and never echoes the key.
             log.error("Sending email to %s failed: Resend %s %s", mail.to, r.status_code, r.text[:500])

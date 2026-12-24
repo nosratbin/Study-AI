@@ -13,6 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.core.deps import AdminUser, CurrentUser, DbSession, StudentUser
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip, rate_limit
+from app.db.base import patch_fields
 from app.models import Academy, Assessment, AssessmentQuestion, AuditLog, Course, Product, Project, SubscriptionPlan, User
 from app.models.enums import AssessmentKind
 from app.schemas.commerce import (
@@ -201,7 +202,7 @@ def admin_update_product(product_id: uuid.UUID, body: ProductUpdate, request: Re
     p = db.get(Product, product_id)
     if not p:
         raise ApiError(404, "product_not_found", "Product not found.")
-    changes = body.model_dump(exclude_unset=True)
+    changes = patch_fields(body, Product)
     for k, v in changes.items():
         setattr(p, k, v)
     db.add(AuditLog(actor_id=admin.id, action="product.update", target_type="product", target_id=str(p.id),
@@ -240,12 +241,12 @@ def admin_exams(admin: AdminUser, db: DbSession):
 @admin_router.patch("/exams/{exam_id}", response_model=AdminExam)
 def admin_update_exam(exam_id: uuid.UUID, body: ExamUpdate, request: Request, admin: AdminUser, db: DbSession):
     a = _exam(db, exam_id)
-    changes = body.model_dump(exclude_unset=True)
-    if changes.get("is_published"):
-        if len(a.questions) < MIN_EXAM_QUESTIONS:
-            raise ApiError(409, "exam_too_short", f"An exam needs at least {MIN_EXAM_QUESTIONS} questions.")
-        if a.kind == AssessmentKind.final_exam and not (changes.get("pass_percent") or a.pass_percent):
-            raise ApiError(409, "pass_mark_required", "Set a pass mark before publishing a final exam.")
+    changes = patch_fields(body, Assessment)
+    if changes.get("is_published") and len(a.questions) < MIN_EXAM_QUESTIONS:
+        raise ApiError(409, "exam_too_short", f"An exam needs at least {MIN_EXAM_QUESTIONS} questions.")
+    # Also when the mark is cleared on a published exam: without one, every score would pass.
+    if changes.get("is_published", a.is_published) and a.kind == AssessmentKind.final_exam and not changes.get("pass_percent", a.pass_percent):
+        raise ApiError(409, "pass_mark_required", "A published final exam needs a pass mark.")
     for k, v in changes.items():
         setattr(a, k, v)
     db.add(AuditLog(actor_id=admin.id, action="exam.update", target_type="assessment", target_id=str(a.id),
@@ -260,7 +261,7 @@ def admin_update_question(question_id: uuid.UUID, body: QuestionUpdate, request:
     a = _exam(db, q.assessment_id) if q else None
     if not q or not a:
         raise ApiError(404, "question_not_found", "Question not found.")
-    changes = body.model_dump(exclude_unset=True)
+    changes = patch_fields(body, AssessmentQuestion)
     options = changes.get("options", q.options)
     key = changes.get("correct_option", q.correct_option)
     if not 0 <= key < len(options):
