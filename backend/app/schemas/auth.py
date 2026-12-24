@@ -104,6 +104,12 @@ class GoogleIn(BaseModel):
     id_token: str = Field(min_length=20, max_length=5000)
 
 
+class PasswordResetIn(VerifyLinkIn):
+    new_password: str = Field(min_length=8)
+
+    _pw = field_validator("new_password")(_check_password)
+
+
 class RefreshIn(BaseModel):
     refresh_token: str | None = None  # mobile sends it in the body; web uses the httpOnly cookie
 

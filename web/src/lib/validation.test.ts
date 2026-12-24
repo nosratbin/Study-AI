@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changePasswordSchema, contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, zodErrors } from "./validation";
+import { changePasswordSchema, contactSchema, EMAIL_ALIAS_MESSAGE, isMinor, loginSchema, onboardingSchema, registerSchema, resetPasswordSchema, zodErrors } from "./validation";
 
 describe("registerSchema", () => {
   const ok = { full_name: "  Ayesha   Rahman ", email: " Ayesha@Example.com ", password: "secret123", confirm: "secret123" };
@@ -46,6 +46,14 @@ describe("changePasswordSchema", () => {
     expect(!r.success && zodErrors(r.error).current_password).toBe("Enter your current password");
     const m = changePasswordSchema.safeParse({ ...ok, confirm: "better457" });
     expect(!m.success && zodErrors(m.error).confirm).toBe("Passwords don't match");
+  });
+});
+
+describe("resetPasswordSchema", () => {
+  it("applies the password rules and the confirmation", () => {
+    expect(resetPasswordSchema.safeParse({ new_password: "better456", confirm: "better456" }).success).toBe(true);
+    expect(resetPasswordSchema.safeParse({ new_password: "better456", confirm: "better457" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ new_password: "12345678", confirm: "12345678" }).success).toBe(false);
   });
 });
 

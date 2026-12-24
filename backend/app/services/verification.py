@@ -1,4 +1,4 @@
-"""Email ownership checks for password sign-up.
+"""Email ownership checks for password sign-up, and the link for a forgotten password (same row, so same cooldown and expiry).
 
 Each check sends one email holding both a 6-digit code (typed on the verify screen, works across devices) and a link
 (one click). Only HMAC hashes are stored. A code allows MAX_ATTEMPTS guesses, then the student must ask for a new one;
@@ -42,8 +42,9 @@ def resend_wait(db: Session, user: User) -> int:
     return max(0, int(get_settings().email_resend_seconds - elapsed))
 
 
-def start(db: Session, user: User) -> Mail:
-    """Replace any pending check with a new code and link, and return the email to send. The caller commits."""
+def start(db: Session, user: User, reset: bool = False) -> Mail:
+    """Replace any pending check with a new code and link, and return the email to send. The caller commits.
+    A password reset mail carries only its link."""
     s = get_settings()
     code = f"{secrets.randbelow(1_000_000):06d}"
     token = secrets.token_urlsafe(32)
@@ -56,8 +57,8 @@ def start(db: Session, user: User) -> Mail:
         expires_at=datetime.now(UTC) + timedelta(minutes=s.email_code_minutes), attempts=0,
     ))
     # The token travels in the URL fragment, which browsers never send to servers or in Referer headers.
-    link = f"{s.web_app_url.rstrip('/')}/verify-email#token={token}"
-    return _mail(user, code, link, s.email_code_minutes)
+    link = f"{s.web_app_url.rstrip('/')}/{'reset-password' if reset else 'verify-email'}#token={token}"
+    return (_reset_mail(user, link, s.email_code_minutes) if reset else _mail(user, code, link, s.email_code_minutes))
 
 
 def check_code(db: Session, user: User, code: str) -> str | None:
@@ -92,25 +93,38 @@ def complete(db: Session, user: User) -> None:
 
 
 def _mail(user: User, code: str, link: str, minutes: int) -> Mail:
-    first = escape(user.full_name.split(" ")[0])
+    note = f"The code and link work for {minutes} minutes. If you didn't create an IccheGhuri account, ignore this email."
     text = (
         f"Hi {user.full_name.split(' ')[0]},\n\n"
         f"Your IccheGhuri verification code is {code}\n\n"
-        f"Or open this link to verify your email:\n{link}\n\n"
-        f"The code and link work for {minutes} minutes. If you didn't create an IccheGhuri account, ignore this email."
+        f"Or open this link to verify your email:\n{link}\n\n{note}"
     )
-    html = f"""<!doctype html>
+    body = f"""<p style="margin:0 0 8px;font-size:15px;color:#4b5563">Your IccheGhuri verification code is</p>
+      <p style="margin:0 0 24px;font-size:32px;font-weight:bold;letter-spacing:6px">{code}</p>"""
+    return Mail(to=user.email, subject=f"{code} is your IccheGhuri verification code", text=text,
+                html=_html(user, body, link, "Verify my email", note))
+
+
+def _reset_mail(user: User, link: str, minutes: int) -> Mail:
+    lead = "Someone asked to reset the password of your IccheGhuri account. Choose a new one here:"
+    note = f"The link works once, for {minutes} minutes. If this wasn't you, ignore this email and your password stays the same."
+    text = f"Hi {user.full_name.split(' ')[0]},\n\n{lead}\n{link}\n\n{note}"
+    body = f'<p style="margin:0 0 24px;font-size:15px;color:#4b5563">{lead}</p>'
+    return Mail(to=user.email, subject="Reset your IccheGhuri password", text=text, html=_html(user, body, link, "Choose a new password", note))
+
+
+def _html(user: User, body: str, link: str, button: str, note: str) -> str:
+    first = escape(user.full_name.split(" ")[0])
+    return f"""<!doctype html>
 <html><body style="margin:0;padding:24px;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#172033">
   <table role="presentation" width="100%" style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:16px">
     <tr><td style="padding:32px">
       <p style="margin:0 0 16px;font-size:16px">Hi {first},</p>
-      <p style="margin:0 0 8px;font-size:15px;color:#4b5563">Your IccheGhuri verification code is</p>
-      <p style="margin:0 0 24px;font-size:32px;font-weight:bold;letter-spacing:6px">{code}</p>
+      {body}
       <p style="margin:0 0 24px">
-        <a href="{escape(link)}" style="display:inline-block;padding:12px 20px;background:#ea580c;color:#ffffff;border-radius:10px;text-decoration:none;font-weight:bold">Verify my email</a>
+        <a href="{escape(link)}" style="display:inline-block;padding:12px 20px;background:#ea580c;color:#ffffff;border-radius:10px;text-decoration:none;font-weight:bold">{button}</a>
       </p>
-      <p style="margin:0;font-size:13px;color:#6b7280">The code and link work for {minutes} minutes. If you didn't create an IccheGhuri account, ignore this email.</p>
+      <p style="margin:0;font-size:13px;color:#6b7280">{note}</p>
     </td></tr>
   </table>
 </body></html>"""
-    return Mail(to=user.email, subject=f"{code} is your IccheGhuri verification code", text=text, html=html)

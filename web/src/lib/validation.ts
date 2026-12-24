@@ -10,6 +10,8 @@ const password = z
 /** Same rule and wording as the backend `reject_alias`: name+tag@domain is another door into one inbox. */
 export const EMAIL_ALIAS_MESSAGE = "Email aliases with + aren't allowed. Use your main email address";
 
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
+
 export const nameSchema = z
   .string()
   .transform((v) => v.trim().replace(/\s+/g, " "))
@@ -18,24 +20,21 @@ export const nameSchema = z
 export const registerSchema = z
   .object({
   full_name: nameSchema,
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email("Enter a valid email address"))
-    .refine((v) => !v.split("@")[0].includes("+"), EMAIL_ALIAS_MESSAGE),
+  email: emailSchema.refine((v) => !v.split("@")[0].includes("+"), EMAIL_ALIAS_MESSAGE),
   password,
   confirm: z.string().min(1, "Confirm your password"),
 })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
 
-export const changePasswordSchema = z
-  .object({
-    current_password: z.string().min(1, "Enter your current password"),
-    new_password: password,
-    confirm: z.string().min(1, "Confirm your new password"),
-  })
-  .refine((v) => v.new_password === v.confirm, { path: ["confirm"], message: "Passwords don't match" });
+const newPassword = z.object({ new_password: password, confirm: z.string().min(1, "Confirm your new password") });
+const samePassword = (v: { new_password: string; confirm: string }) => v.new_password === v.confirm;
+const mismatch = { path: ["confirm"], message: "Passwords don't match" };
+
+export const resetPasswordSchema = newPassword.refine(samePassword, mismatch);
+
+export const changePasswordSchema = newPassword
+  .extend({ current_password: z.string().min(1, "Enter your current password") })
+  .refine(samePassword, mismatch);
 
 export const loginSchema = z.object({
   email: z.string().trim().pipe(z.email("Enter a valid email address")),

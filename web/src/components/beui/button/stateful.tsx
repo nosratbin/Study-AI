@@ -16,6 +16,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { EASE_OUT, SPRING_SWAP } from "@/components/beui/lib/ease";
 import { useMessages } from "@/components/beui/lib/i18n";
@@ -47,6 +48,8 @@ export interface StatefulButtonProps extends Omit<ButtonProps, "children"> {
   /** Override any built-in string. */
   labels?: Partial<StatefulButtonMessages>;
 }
+
+const noop = () => () => {};
 
 const CASCADE_STAGGER = 0.025;
 const ROLL_BLUR = "blur(6px)";
@@ -115,7 +118,9 @@ function TextSlot({
   const measureRef = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState<number>();
   const label = typeof children === "string" ? children : null;
-  const cascade = label !== null && !reduce;
+  // IccheGhuri: the server always renders the cascade, so the first client render must too, or React throws the page away.
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const cascade = label !== null && !(hydrated && reduce);
 
   // Measure strings with the same per-letter layout as the cascade. Measuring
   // the whole string preserves kerning, which can make it narrower than the

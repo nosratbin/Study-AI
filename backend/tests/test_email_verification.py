@@ -73,10 +73,11 @@ def test_resend_has_cooldown_and_does_not_reveal_accounts(client):
     register_unverified(client)
     assert len(OUTBOX) == 1
     r = client.post("/api/auth/verify-email/resend", json={"email": EMAIL})
-    assert r.status_code == 202 and 0 < r.json()["resend_after"] <= 60
+    assert r.status_code == 202
     assert len(OUTBOX) == 1  # too soon, nothing sent
     other = client.post("/api/auth/verify-email/resend", json={"email": "nobody@example.com"})
     assert other.status_code == 202 and len(OUTBOX) == 1
+    assert other.json()["resend_after"] == r.json()["resend_after"]  # a shorter wait would give a pending account away
 
 
 def test_unverified_signup_can_be_claimed_by_the_real_owner(client, db_session):
@@ -151,3 +152,74 @@ def test_resend_api_sends_over_https(client, monkeypatch):
     assert body["to"] == [EMAIL] and body["from"] == "My App <no-reply@example.com>"
     assert body["subject"].split(" ", 1)[0].isdigit() and "#token=" in body["html"]
     assert client.get("/api/health").json()["integrations"]["email"] is True
+
+
+def _forgot(client, email=EMAIL):
+    return client.post("/api/auth/password/forgot", json={"email": email})
+
+
+def _reset(client, token, password="better456"):
+    return client.post("/api/auth/password/reset", json={"token": token, "new_password": password})
+
+
+def test_reset_link_sets_a_new_password_once_and_ends_old_sessions(client):
+    old = register(client, mobile=True).json()
+    client.cookies.clear()
+    assert _forgot(client, "  Ayesha@Example.com ").status_code == 202
+    mail = OUTBOX[-1]
+    assert "/reset-password#token=" in mail.text and "/reset-password#token=" in mail.html
+    token = _link_token()
+    assert _reset(client, token, "lettersonly").status_code == 422  # a weak password doesn't use the link up
+    r = _reset(client, token)
+    assert r.status_code == 200 and r.json()["user"]["email"] == EMAIL
+    assert client.get("/api/auth/me").status_code == 200
+    client.cookies.clear()
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {old['access_token']}"}).status_code == 401
+    assert _reset(client, token, "another789").json()["error"]["code"] == "link_invalid"
+    assert client.post("/api/auth/login", json={"email": EMAIL, "password": "secret123"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": EMAIL, "password": "better456"}).status_code == 200
+
+
+def test_forgot_answers_the_same_for_every_address(client, db_session):
+    register(client)
+    sent = len(OUTBOX)
+    first, again, unknown = _forgot(client), _forgot(client), _forgot(client, "nobody@example.com")
+    assert {r.status_code for r in (first, again, unknown)} == {202}
+    assert first.json()["resend_after"] == again.json()["resend_after"] == unknown.json()["resend_after"]
+    assert len(OUTBOX) == sent + 1  # one real account, and the second request was too soon
+    user = db_session.query(User).one()
+    user.password_hash = None  # a guest or sample person: no way to sign in, so no mail
+    db_session.query(EmailVerification).delete()
+    db_session.commit()
+    _forgot(client)
+    assert len(OUTBOX) == sent + 1
+
+
+def test_reset_link_expires_and_stops_for_a_disabled_account(client, db_session):
+    from datetime import timedelta
+
+    register(client)
+    _forgot(client)
+    token = _link_token()
+    user, row = db_session.query(User).one(), db_session.query(EmailVerification).one()
+    user.is_active = False
+    db_session.commit()
+    assert _reset(client, token).status_code == 400
+    user.is_active = True
+    row.expires_at = row.expires_at - timedelta(days=1)
+    db_session.commit()
+    assert _reset(client, token).status_code == 400
+
+
+def test_reset_takes_an_unverified_account_back_from_whoever_made_it(client, db_session):
+    from datetime import timedelta
+
+    register_unverified(client, password="attacker1")
+    row = db_session.query(EmailVerification).one()
+    row.created_at = row.created_at - timedelta(minutes=2)
+    db_session.commit()
+    _forgot(client)
+    assert _reset(client, _link_token()).status_code == 200
+    client.cookies.clear()
+    assert client.post("/api/auth/login", json={"email": EMAIL, "password": "attacker1"}).status_code == 401
+    assert client.post("/api/auth/login", json={"email": EMAIL, "password": "better456"}).status_code == 200

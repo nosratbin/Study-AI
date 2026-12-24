@@ -13,7 +13,7 @@ from app.core.rate_limit import rate_limit
 from app.core.security import create_token, decode_token, hash_password, is_revoked, revoke, verify_password
 from app.models import Role, StudentProfile, User
 from app.schemas.auth import (
-    AuthOut, GoogleIn, GuestIn, LoginIn, NameIn, PasswordChangeIn, RefreshIn, RegisterIn, ResendIn, UserOut, VerificationOut, VerifyCodeIn,
+    AuthOut, GoogleIn, GuestIn, LoginIn, NameIn, PasswordChangeIn, PasswordResetIn, RefreshIn, RegisterIn, ResendIn, UserOut, VerificationOut, VerifyCodeIn,
     VerifyLinkIn, reject_alias,
 )
 from app.services import email as mailer
@@ -56,11 +56,11 @@ def issue_session(request: Request, response: Response, user: User, native: bool
     return AuthOut(user=user_out(user))
 
 
-def _send_check(db, user: User, tasks: BackgroundTasks) -> VerificationOut:
+def _send_check(db, user: User, tasks: BackgroundTasks, reset: bool = False) -> VerificationOut:
     """Start a new email check (unless one was sent moments ago) and say when the next one may be asked for."""
     wait = verification.resend_wait(db, user)
     if wait == 0:
-        tasks.add_task(mailer.send, verification.start(db, user))
+        tasks.add_task(mailer.send, verification.start(db, user, reset))
         wait = get_settings().email_resend_seconds
     db.commit()
     return VerificationOut(email=user.email, resend_after=wait)
@@ -144,8 +144,32 @@ def resend_verification(body: ResendIn, tasks: BackgroundTasks, db: DbSession):
     email = body.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
     if user and user.is_active and not user.email_verified_at and user.password_hash:
-        return _send_check(db, user, tasks)
+        _send_check(db, user, tasks)
+    # Never the real remaining wait: it would tell a pending account from an unknown address.
     return VerificationOut(email=email, resend_after=get_settings().email_resend_seconds)
+
+
+@router.post("/password/forgot", response_model=VerificationOut, status_code=202, dependencies=[auth_limit])
+def forgot_password(body: ResendIn, tasks: BackgroundTasks, db: DbSession):
+    """Email a link to choose a new password. Same answer whether or not the address has an account."""
+    _require_email_service()
+    email = body.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    # Guests and sample people have neither a password nor a Google sign-in, and their addresses can't get mail.
+    if user and user.is_active and (user.password_hash or user.firebase_uid):
+        _send_check(db, user, tasks, reset=True)
+    return VerificationOut(email=email, resend_after=get_settings().email_resend_seconds)
+
+
+@router.post("/password/reset", response_model=AuthOut, dependencies=[auth_limit])
+def reset_password(body: PasswordResetIn, request: Request, response: Response, db: DbSession):
+    """Set a new password with the emailed link. Ends every session and signs this browser in; the link then stops working."""
+    user, problem = verification.user_for_token(db, body.token)
+    if problem or not user or not user.is_active:
+        raise ApiError(400, "link_invalid", "This link has expired or was already used. Ask for a new one.")
+    user.password_hash = hash_password(body.new_password)
+    user.token_version += 1
+    return _finish_verification(request, response, db, user)
 
 
 @router.post("/login", response_model=AuthOut, dependencies=[auth_limit])

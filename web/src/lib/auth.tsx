@@ -14,6 +14,8 @@ interface AuthState {
   register: (full_name: string, email: string, password: string) => Promise<PendingVerification>;
   verifyEmail: (email: string, code: string) => Promise<User>;
   verifyEmailLink: (token: string) => Promise<User>;
+  /** Sets a new password with the token from the emailed link, and signs in. */
+  resetPassword: (token: string, new_password: string) => Promise<User>;
   loginWithGoogle: () => Promise<User>;
   /** One-click guest visit. Students get a throwaway account; teacher and admin guests are shared and read-only. */
   loginAsGuest: (role: Role, level?: EducationLevel) => Promise<User>;
@@ -94,6 +96,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async verifyEmailLink(token) {
         const r = await api<{ user: User }>("/auth/verify-email/link", { method: "POST", body: { token } });
+        setUser(r.user);
+        return r.user;
+      },
+      async resetPassword(token, new_password) {
+        const r = await api<{ user: User }>("/auth/password/reset", { method: "POST", body: { token, new_password } });
         setUser(r.user);
         return r.user;
       },

@@ -4,6 +4,7 @@
 
 import { Mail } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
 import { type FormEvent, useId, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { StatefulButton, type ButtonState } from "./button/stateful";
@@ -79,6 +80,9 @@ export function SignInForm({ validate, onSubmit, status, errorMessage, className
           reserveErrorLine
           classNames={FLUSH}
         />
+        <Link href="/forgot-password" className="self-end py-1 text-sm font-semibold text-brand-600 hover:underline">
+          Forgot password?
+        </Link>
       </div>
 
       <AnimatePresence initial={false}>
