@@ -61,6 +61,11 @@ def _own_attempt(db: Session, user: User, attempt_id: uuid.UUID) -> AssessmentRe
     return r
 
 
+def _lock(db: Session, user: User) -> None:
+    """One exam request per student at a time, so requests sent together can't pass the attempt limit or be scored twice."""
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+
+
 def _finalize(db: Session, user: User, a: Assessment, r: AssessmentResult, submitted: dict[str, int]) -> None:
     s = score_attempt(list(a.questions), submitted)
     r.score, r.max_score, r.answers = s.score, s.max_score, s.answers
@@ -106,6 +111,7 @@ def start_attempt(assessment_id: uuid.UUID, user: StudentUser, db: DbSession):
     a = _get_published(db, assessment_id)
     if not a.questions:
         raise ApiError(409, "assessment_empty", "This assessment has no questions yet.")
+    _lock(db, user)
     open_attempts = db.scalars(select(AssessmentResult).where(
         AssessmentResult.user_id == user.id, AssessmentResult.assessment_id == a.id, AssessmentResult.completed_at.is_(None)
     )).all()
@@ -130,6 +136,7 @@ def start_attempt(assessment_id: uuid.UUID, user: StudentUser, db: DbSession):
 
 @router.post("/attempts/{attempt_id}/submit", response_model=ResultOut)
 def submit_attempt(attempt_id: uuid.UUID, body: SubmitIn, user: StudentUser, db: DbSession):
+    _lock(db, user)
     r = _own_attempt(db, user, attempt_id)
     if r.completed_at is not None:
         raise ApiError(409, "already_submitted", "This attempt was already submitted.")

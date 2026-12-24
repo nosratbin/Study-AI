@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.exc import IntegrityError
 
 from app.models import (
@@ -344,12 +344,15 @@ def test_paid_evaluation_goes_first_and_needs_a_score(client, db_session, world)
     u = me(db_session)
     early = Project(user_id=u.id, title="Early", status=ProjectStatus.submitted, submitted_at=datetime(2026, 1, 1, tzinfo=UTC))
     paid = Project(user_id=u.id, title="Paid", status=ProjectStatus.submitted, submitted_at=datetime.now(UTC))
+    paid_id = paid.id = uuid.uuid4()
     draft = Project(user_id=u.id, title="Draft", status=ProjectStatus.draft)
     db_session.add_all([early, paid, draft])
     db_session.commit()
     r = client.post("/api/purchases", json={"product_slug": "project-evaluation", "target": str(draft.id)})
     assert r.status_code == 409 and r.json()["error"]["code"] == "not_submitted"
     purchase(client, "project-evaluation", str(paid.id))
+    r = client.delete(f"/api/projects/{paid.id}")  # it would throw away what the student paid for
+    assert r.status_code == 409 and r.json()["error"]["code"] == "evaluation_pending"
 
     teacher = staff(db_session, role=Role.teacher, email="t@example.com")
     queue = client.get("/api/projects/review-queue", headers=teacher).json()
@@ -359,6 +362,38 @@ def test_paid_evaluation_goes_first_and_needs_a_score(client, db_session, world)
     assert client.post(f"/api/projects/{paid.id}/review", json={"feedback": "Nice work overall.", "score": 72},
                        headers=teacher).status_code == 200
     assert db_session.query(Entitlement).one().used_at is not None
+    assert client.delete(f"/api/projects/{paid_id}").status_code == 204  # reviewed: free to delete
+
+
+def test_review_queue_and_project_list_read_the_same_number_of_times_however_long(client, db_session, world):
+    student(client)
+    uid = me(db_session).id
+    challenges = list(db_session.scalars(select(ProjectChallenge.id).limit(4)))
+    teacher = staff(db_session, role=Role.teacher, email="t@example.com")
+
+    def reads(path, **kw):
+        db_session.expunge_all()  # a real request starts with an empty session
+        seen = []
+        listener = lambda *a: seen.append(a[2])  # noqa: E731
+        event.listen(db_session.get_bind(), "before_cursor_execute", listener)
+        try:
+            rows = client.get(path, **kw)
+        finally:
+            event.remove(db_session.get_bind(), "before_cursor_execute", listener)
+        assert rows.status_code == 200
+        return len(rows.json()), len(seen)
+
+    def add(challenge_id):
+        db_session.add(Project(user_id=uid, title="P", status=ProjectStatus.submitted, submitted_at=datetime.now(UTC), challenge_id=challenge_id))
+        db_session.commit()
+
+    add(challenges[0])
+    one = reads("/api/projects/review-queue", headers=teacher), reads("/api/projects")
+    for c in challenges[1:]:
+        add(c)
+    four = reads("/api/projects/review-queue", headers=teacher), reads("/api/projects")
+    assert [n for n, _ in one] == [1, 1] and [n for n, _ in four] == [4, 4]
+    assert [q for _, q in one] == [q for _, q in four]
 
 
 # ---------- revenue ----------

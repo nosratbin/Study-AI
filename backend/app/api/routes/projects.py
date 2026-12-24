@@ -4,6 +4,7 @@ No student code runs on our servers: projects live in Google Colab or GitHub and
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -46,7 +47,7 @@ def challenge_out(c: ProjectChallenge, detail: bool = False) -> ChallengeOut | C
     return ChallengeDetail(**data, brief_md=c.brief_md) if detail else ChallengeOut(**data)
 
 
-def project_out(db, p: Project, with_owner: bool = False) -> ProjectOut:
+def project_out(db, p: Project, with_owner: bool = False, paid: set[str] | None = None) -> ProjectOut:
     ch = db.get(ProjectChallenge, p.challenge_id) if p.challenge_id else None
     reviewer = db.get(User, p.reviewed_by) if p.reviewed_by else None
     owner = db.get(User, p.user_id) if with_owner else None
@@ -56,8 +57,20 @@ def project_out(db, p: Project, with_owner: bool = False) -> ProjectOut:
         documentation=p.documentation, status=p.status, is_public=p.is_public, feedback=p.feedback, score=p.score,
         reviewer_name=reviewer.full_name if reviewer else None, submitted_at=aware(p.submitted_at),
         reviewed_at=aware(p.reviewed_at), updated_at=aware(p.updated_at), owner_name=owner.full_name if owner else None,
-        paid_evaluation=str(p.id) in commerce.paid_evaluations(db, [p.id]),
+        paid_evaluation=str(p.id) in (commerce.paid_evaluations(db, [p.id]) if paid is None else paid),
     )
+
+
+def projects_out(db, rows: Sequence[Project], with_owner: bool = False) -> list[ProjectOut]:
+    """`project_out` for a list, reading the people, challenges and paid evaluations once instead of once per project."""
+    people = {p.reviewed_by for p in rows} | ({p.user_id for p in rows} if with_owner else set())
+    # Held until the end: the session only remembers rows that something still points to, and project_out's db.get reads them there.
+    held = [db.scalars(select(m).where(m.id.in_(ids - {None}))).all()
+            for m, ids in ((User, people), (ProjectChallenge, {p.challenge_id for p in rows})) if ids - {None}]
+    paid = commerce.paid_evaluations(db, [p.id for p in rows])
+    out = [project_out(db, p, with_owner, paid) for p in rows]
+    del held
+    return out
 
 
 def _own(db, user: User, project_id: uuid.UUID) -> Project:
@@ -93,15 +106,16 @@ def challenge(slug: str, user: StudentUser, db: DbSession):
 def review_queue(staff: VerifiedTeacherUser, db: DbSession):
     rows = db.scalars(select(Project).join(User, User.id == Project.user_id)
                       .where(Project.status == ProjectStatus.submitted, audience(staff)).order_by(Project.submitted_at)).all()
-    plus = {uid for uid in {p.user_id for p in rows} if billing.plan_allows(db, db.get(User, uid), "priority_reviews")}
-    out = [project_out(db, p, with_owner=True).model_copy(update={"priority_review": p.user_id in plus}) for p in rows]
+    plans = billing.effective_plans(db, list({p.user_id for p in rows}))
+    plus = {uid for uid, plan in plans.items() if plan and (plan.limits or {}).get("priority_reviews")}
+    out = [o.model_copy(update={"priority_review": p.user_id in plus}) for p, o in zip(rows, projects_out(db, rows, with_owner=True))]
     # Paid evaluations first, then Student Plus/Pro projects, then the rest; each group oldest first.
     return sorted(out, key=lambda p: (not p.paid_evaluation, not p.priority_review))
 
 
 @router.post("/{project_id}/review", response_model=ProjectOut)
 def review(project_id: uuid.UUID, body: ReviewIn, request: Request, staff: VerifiedTeacherUser, db: DbSession):
-    p = db.get(Project, project_id)
+    p = db.get(Project, project_id, with_for_update=True)  # two teachers saving at once: the second gets the 404
     if not p or p.status != ProjectStatus.submitted or db.get(User, p.user_id).is_guest != staff.is_guest:
         raise ApiError(404, "project_not_found", "No submitted project with that id.")
     if p.user_id == staff.id:
@@ -124,7 +138,7 @@ def review(project_id: uuid.UUID, body: ReviewIn, request: Request, staff: Verif
 @router.get("", response_model=list[ProjectOut])
 def my_projects(user: StudentUser, db: DbSession):
     rows = db.scalars(select(Project).where(Project.user_id == user.id).order_by(Project.updated_at.desc())).all()
-    return [project_out(db, p) for p in rows]
+    return projects_out(db, rows)
 
 
 @router.post("", response_model=ProjectOut, status_code=201)
@@ -168,7 +182,10 @@ def update(project_id: uuid.UUID, body: ProjectUpdate, user: StudentUser, db: Db
 
 @router.delete("/{project_id}", status_code=204)
 def delete(project_id: uuid.UUID, user: StudentUser, db: DbSession):
-    db.delete(_own(db, user, project_id))
+    p = _own(db, user, project_id)
+    if commerce.paid_evaluations(db, [p.id]):
+        raise ApiError(409, "evaluation_pending", "You paid for an evaluation of this project. You can delete it after a teacher has reviewed it.")
+    db.delete(p)
     db.commit()
     return Response(status_code=204)
 

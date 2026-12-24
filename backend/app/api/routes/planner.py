@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Query, Response
@@ -51,6 +52,15 @@ def task_out(db, t: StudyTask) -> TaskOut:
                    google_synced=bool(t.google_task_id))
 
 
+def tasks_out(db, rows: Sequence[StudyTask]) -> list[TaskOut]:
+    """`task_out` for a list. The lessons are read once and held, so each db.get finds its lesson in the session."""
+    ids = {t.lesson_id for t in rows} - {None}
+    held = db.scalars(select(Lesson).where(Lesson.id.in_(ids))).all() if ids else []
+    out = [task_out(db, t) for t in rows]
+    del held
+    return out
+
+
 def _google(db, user: User) -> g.GoogleApi | None:
     conn = db.query(GoogleConnection).filter_by(user_id=user.id).one_or_none()
     return g.GoogleApi(db, conn) if g.has_feature(conn, "tasks") and get_settings().google_enabled else None
@@ -92,7 +102,7 @@ def tasks(user: StudentUser, db: DbSession, start: date | None = Query(default=N
         raise ApiError(422, "bad_range", "Choose a range of up to two months.")
     rows = db.scalars(select(StudyTask).where(StudyTask.user_id == user.id, StudyTask.due_on >= start, StudyTask.due_on <= end)
                       .order_by(StudyTask.due_on, StudyTask.created_at)).all()
-    return [task_out(db, t) for t in rows]
+    return tasks_out(db, rows)
 
 
 @router.post("/tasks", response_model=TaskOut, status_code=201)
@@ -149,7 +159,7 @@ def sync_google(user: StudentUser, db: DbSession):
                                               StudyTask.due_on >= today()).order_by(StudyTask.due_on).limit(50)).all()
     for t in rows:
         _sync(db, user, t)
-    return [task_out(db, t) for t in rows]
+    return tasks_out(db, rows)
 
 
 # ---------- focus sessions ----------
