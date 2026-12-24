@@ -246,9 +246,17 @@ def open_payment(db: Session, user: User, q: Quote, payment: Payment) -> tuple[P
 # ---------- activation ----------
 
 
+def _lock(db: Session, payment: Payment) -> None:
+    """One payment change per student at a time: a double click can't pay or refund twice, and two payments can't both
+    extend the same period from the same date."""
+    db.execute(select(User.id).where(User.id == payment.user_id).with_for_update(key_share=True))
+    db.refresh(payment)
+
+
 def mark_paid(db: Session, payment: Payment, *, provider_ref: str | None = None, bank_tran_id: str | None = None,
               method: str | None = None, details: dict | None = None) -> Payment:
     """Turn a confirmed payment into a subscription period and an invoice. Idempotent: a payment activates once."""
+    _lock(db, payment)
     if payment.status == PaymentStatus.paid:
         return payment
     if payment.status not in (PaymentStatus.initiated, PaymentStatus.failed, PaymentStatus.canceled):
@@ -318,6 +326,7 @@ def issue_invoice(db: Session, payment: Payment, user: User, now: datetime, star
 def refund(db: Session, payment: Payment, admin: User, reason: str) -> bool:
     """Refund a paid payment and take back the period it bought. Returns True when the money must be returned by hand
     in the gateway's merchant panel; the test gateway has nothing to return."""
+    _lock(db, payment)
     if payment.status != PaymentStatus.paid:
         raise ApiError(409, "not_refundable", "Only paid payments can be refunded.")
     now = datetime.now(UTC)
@@ -387,6 +396,7 @@ def revoke_scholarship(db: Session, grant: ScholarshipGrant) -> ScholarshipGrant
 
 def mark_unpaid(db: Session, payment: Payment, status: PaymentStatus, reason: str | None = None) -> Payment:
     """Fail or cancel a payment that has not been paid. A paid payment is never downgraded by a late callback."""
+    _lock(db, payment)
     if payment.status == PaymentStatus.initiated:
         payment.status = status
         payment.failure_reason = (reason or "")[:300] or None

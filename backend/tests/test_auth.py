@@ -1,6 +1,6 @@
 from app.core.deps import ACCESS_COOKIE, REFRESH_COOKIE
 from app.core.security import create_token
-from app.models import Role, User
+from app.models import Role, StudentProfile, User
 
 from .conftest import last_code, register, register_unverified
 
@@ -206,6 +206,41 @@ def test_google_signin_creates_and_links(client, db_session, monkeypatch):
     monkeypatch.setattr(auth_routes, "verify_firebase_id_token", lambda _t: ident2)
     r = client.post("/api/auth/google", json={"id_token": "x" * 40})
     assert r.status_code == 200 and r.json()["user"]["role"] == "student"
+
+
+def test_google_double_click_on_first_sign_in(client, db_session, monkeypatch):
+    """Both requests find no account and both create one: the slower one signs in to the account that won."""
+    from app.api.routes import auth as auth_routes
+    from app.services.firebase import FirebaseIdentity
+
+    ident = FirebaseIdentity(uid="fb-2x", email="twice@example.com", email_verified=True,
+                             name="Twice", picture=None, sign_in_provider="google.com")
+
+    def other_request_wins(_email):
+        db_session.add(User(email=ident.email, full_name="Twice", firebase_uid=ident.uid, role="student", student_profile=StudentProfile()))
+        db_session.commit()
+
+    monkeypatch.setattr(auth_routes, "verify_firebase_id_token", lambda _t: ident)
+    monkeypatch.setattr(auth_routes, "reject_alias", other_request_wins)
+    r = client.post("/api/auth/google", json={"id_token": "x" * 40})
+    assert r.status_code == 200, r.text
+    assert db_session.query(User).count() == 1
+
+
+def test_rate_limiter_forgets_idle_visitors(monkeypatch):
+    from app.core import rate_limit
+
+    now = [1000.0]
+    monkeypatch.setattr(rate_limit, "SWEEP_AT", 3)
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now[0])
+    lim = rate_limit.RateLimiter()
+    lim.hit("slow", 1, 3600)
+    for ip in ("a", "b"):
+        lim.hit(ip, 1, 60)
+    now[0] += 61
+    assert lim.hit("c", 1, 60) is None
+    assert set(lim._hits) == {"slow", "c"}  # only what still counts is kept
+    assert lim.hit("slow", 1, 3600) == 3539
 
 
 def test_google_does_not_link_unverified_email(client, monkeypatch):

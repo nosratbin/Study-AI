@@ -11,8 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Notification, Opportunity, SavedOpportunity
-from app.models.enums import VerificationStatus
+from app.models import Notification, Opportunity, SavedOpportunity, Subscription
+from app.models.enums import SubscriptionStatus, VerificationStatus
 
 KINDS = {"info", "project", "achievement", "certificate", "deadline", "announcement", "career"}
 DEADLINE_WINDOW = timedelta(days=3)
@@ -27,6 +27,40 @@ def notify(db: Session, user_id: uuid.UUID, title: str, body: str = "", *, kind:
     n = Notification(user_id=user_id, link=link, **clamp(title, body, kind))
     db.add(n)
     return n
+
+
+def _when(due: datetime, now: datetime) -> str:
+    """today / tomorrow / in 3 days, counting calendar days in Bangladesh time."""
+    due = due if due.tzinfo else due.replace(tzinfo=UTC)
+    bd = timedelta(hours=6)
+    days = max(0, ((due + bd).date() - (now + bd).date()).days)
+    return "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
+
+
+def _remind(db: Session, user_id: uuid.UUID, key: str, title: str, body: str, link: str) -> int:
+    """Add a reminder unless a parallel request just did: the unique key wins."""
+    try:
+        with db.begin_nested():
+            notify(db, user_id, title, body, kind="deadline", link=link).dedupe_key = key
+        return 1
+    except IntegrityError:
+        return 0
+
+
+def sync_plan_reminder(db: Session, user_id: uuid.UUID) -> int:
+    """One reminder in the last 3 days of a paid plan, because nothing renews by itself. Cancelling the plan stops it."""
+    now = datetime.now(UTC)
+    sub = db.scalar(select(Subscription).where(
+        Subscription.user_id == user_id, Subscription.status == SubscriptionStatus.active, Subscription.cancel_at_period_end.is_(False),
+        Subscription.current_period_end > now, Subscription.current_period_end <= now + DEADLINE_WINDOW))
+    if not sub:
+        return 0
+    key = f"plan-end:{sub.id}:{sub.current_period_end:%Y-%m-%d}"  # a renewed plan ends on another day and is reminded again
+    if db.scalar(select(Notification.id).where(Notification.user_id == user_id, Notification.dedupe_key == key)):
+        return 0
+    body = ("Your scholarship is ending. After that you move to the Free plan, and your progress stays." if sub.sponsored else
+            "It doesn't renew by itself. Renew to keep your plan, or move to Free and keep your progress.")
+    return _remind(db, user_id, key, f"{sub.plan.name} ends {_when(sub.current_period_end, now)}", body, "/billing")
 
 
 def sync_deadline_reminders(db: Session, user_id: uuid.UUID) -> int:
@@ -57,16 +91,6 @@ def sync_deadline_reminders(db: Session, user_id: uuid.UUID) -> int:
     for key, (oid, title, deadline) in keys.items():
         if key in existing:
             continue
-        due = deadline if deadline.tzinfo else deadline.replace(tzinfo=UTC)
-        bd = timedelta(hours=6)  # count calendar days in Bangladesh time
-        days = max(0, ((due + bd).date() - (now + bd).date()).days)
-        when = "today" if days == 0 else "tomorrow" if days == 1 else f"in {days} days"
-        try:
-            with db.begin_nested():  # a parallel request may insert the same reminder: the unique key wins
-                n = notify(db, user_id, f"Deadline {when}: {title}", "Check the official page and finish your application in time.",
-                           kind="deadline", link=f"/opportunities-hub/{oid}")
-                n.dedupe_key = key
-            created += 1
-        except IntegrityError:
-            pass
+        created += _remind(db, user_id, key, f"Deadline {_when(deadline, now)}: {title}",
+                           "Check the official page and finish your application in time.", f"/opportunities-hub/{oid}")
     return created

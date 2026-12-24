@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Clock, Send } from "lucide-react";
+import { CodeText } from "@/components/learning/code-text";
 import { Card as ChoiceCard, CARD_TARGET_CLASS, CardContent } from "@/components/beui/card";
 import { Alert, Badge, Button, Card, LoadError, Spinner } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -189,7 +190,7 @@ function TakeAssessmentPage() {
           Question {index + 1} of {qs.length}
         </p>
         <fieldset className="mt-2">
-          <legend className="text-lg font-semibold leading-snug whitespace-pre-wrap">{q.prompt}</legend>
+          <legend className="text-lg font-semibold leading-snug whitespace-pre-wrap"><CodeText>{q.prompt}</CodeText></legend>
           <div className="mt-5 grid gap-2.5">
             {q.options.map((opt, j) => {
               const checked = answers[q.id] === j;
@@ -199,7 +200,7 @@ function TakeAssessmentPage() {
                     {/* Stretched over the card, so a click anywhere on the option picks it. */}
                     <label className={clsx("flex items-start gap-3 text-[15px]", CARD_TARGET_CLASS)}>
                       <input type="radio" name={`q-${q.id}`} className="mt-1 size-4 accent-brand-500" checked={checked} onChange={() => choose(q.id, j)} />
-                      <span className="whitespace-pre-wrap">{opt}</span>
+                      <span className="min-w-0 whitespace-pre-wrap"><CodeText>{opt}</CodeText></span>
                     </label>
                   </CardContent>
                 </ChoiceCard>

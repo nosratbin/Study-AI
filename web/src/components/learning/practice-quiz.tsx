@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { CheckCircle2, ListChecks, RefreshCw, XCircle } from "lucide-react";
+import { CodeText } from "@/components/learning/code-text";
 import { Alert, Badge, Button, Field, Input, Select } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import type { Quiz } from "@/lib/types";
@@ -79,9 +80,9 @@ export function PracticeQuiz({ disabled, defaultTopic = "" }: { disabled?: boole
               const done = choice !== undefined;
               return (
                 <li key={i} className="rounded-card border border-line p-4 sm:p-5">
-                  <p className="font-medium">
+                  <p className="font-medium whitespace-pre-wrap">
                     <span className="mr-1.5 text-muted">{i + 1}.</span>
-                    {q.prompt}
+                    <CodeText>{q.prompt}</CodeText>
                   </p>
                   <div className="mt-3 grid gap-2" role="group" aria-label={`Options for question ${i + 1}`}>
                     {q.options.map((opt, j) => {
@@ -102,12 +103,12 @@ export function PracticeQuiz({ disabled, defaultTopic = "" }: { disabled?: boole
                         >
                           {done && isKey && <CheckCircle2 className="size-4 shrink-0" aria-label="Correct answer" />}
                           {done && !isKey && j === choice && <XCircle className="size-4 shrink-0" aria-label="Your answer" />}
-                          <span>{opt}</span>
+                          <span className="min-w-0"><CodeText>{opt}</CodeText></span>
                         </button>
                       );
                     })}
                   </div>
-                  {done && q.explanation && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-sm text-muted">{q.explanation}</p>}
+                  {done && q.explanation && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-sm text-muted"><CodeText>{q.explanation}</CodeText></p>}
                 </li>
               );
             })}

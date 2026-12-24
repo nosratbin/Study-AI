@@ -34,8 +34,9 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)  # SQLite hands back naive datetimes
 
 
-def pending(db: Session, user: User) -> EmailVerification | None:
-    return db.scalar(select(EmailVerification).where(EmailVerification.user_id == user.id))
+def pending(db: Session, user: User, *, lock: bool = False) -> EmailVerification | None:
+    stmt = select(EmailVerification).where(EmailVerification.user_id == user.id)
+    return db.scalar(stmt.with_for_update().execution_options(populate_existing=True) if lock else stmt)
 
 
 def resend_wait(db: Session, user: User) -> int:
@@ -68,7 +69,7 @@ def start(db: Session, user: User, reset: bool = False) -> Mail:
 
 def check_code(db: Session, user: User, code: str) -> str | None:
     """Return None when the code is right, else an error code: 'invalid', 'expired' or 'locked'."""
-    row = pending(db, user)
+    row = pending(db, user, lock=True)  # guesses sent together wait their turn, so none escapes the count
     if not row:
         return "expired"
     if _aware(row.expires_at) < datetime.now(UTC):

@@ -1,3 +1,5 @@
+from sqlalchemy import update
+
 from app.core.deps import ACCESS_COOKIE
 from app.models import EmailVerification, User
 from app.services.email import OUTBOX
@@ -249,3 +251,13 @@ def test_reset_takes_an_unverified_account_back_from_whoever_made_it(client, db_
     client.cookies.clear()
     assert client.post("/api/auth/login", json={"email": EMAIL, "password": "attacker1"}).status_code == 401
     assert client.post("/api/auth/login", json={"email": EMAIL, "password": "better456"}).status_code == 200
+
+
+def test_guesses_counted_by_another_request_still_lock_the_code(client, db_session):
+    """Guesses sent together: the check must read the count as the other requests left it, not a copy it already holds."""
+    register_unverified(client)
+    held = db_session.query(EmailVerification).one()
+    db_session.execute(update(EmailVerification).values(attempts=5).execution_options(synchronize_session=False))
+    assert held.attempts == 0
+    r = client.post("/api/auth/verify-email", json={"email": EMAIL, "code": last_code(EMAIL)})
+    assert r.status_code == 429 and r.json()["error"]["code"] == "too_many_attempts"

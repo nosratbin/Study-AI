@@ -43,7 +43,7 @@ export default function PerformancePage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Link href="/admin/billing/reports" className="inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeft className="size-4" aria-hidden /> Reports</Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select aria-label="Period" value={period} onChange={(e) => setPeriod(e.target.value)} className="h-10 w-56">
             <optgroup label="Months">{options.slice(0, 12).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
             <optgroup label="Quarters">{options.slice(12).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>

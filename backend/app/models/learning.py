@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, false
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, IdMixin, TimestampMixin
@@ -101,6 +101,18 @@ class AssessmentResult(IdMixin, TimestampMixin, Base):
     topic_breakdown: Mapped[dict] = mapped_column(JSON, default=dict)
     recommended_level: Mapped[EducationLevel | None] = mapped_column(str_enum(EducationLevel, "result_level"))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ReviewCard(TimestampMixin, Base):
+    """A practice question the student got wrong, coming back at growing intervals until it sticks (services/review.py)."""
+
+    __tablename__ = "review_cards"
+    __table_args__ = (Index("ix_review_cards_user_due", "user_id", "due_on"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    question_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("assessment_questions.id", ondelete="CASCADE"), primary_key=True, index=True)
+    step: Mapped[int] = mapped_column(SmallInteger, default=0)  # right answers in a row
+    due_on: Mapped[date | None] = mapped_column(Date)  # Dhaka day; None = learned
 
 
 class LearningProgress(IdMixin, TimestampMixin, Base):

@@ -65,7 +65,7 @@ Every plan feature has shipped; none is marked "coming soon".
 
 - Run `alembic upgrade head` on the live database after each new migration (deploys never migrate).
 - Production hardening still open (from the phase 6 security review): rate limits are counted in memory, so on Vercel each
-  instance has its own counters; guest students get the full 200 AI messages a day; no CSP/HSTS headers; test-gateway
+  instance has its own counters; the CSP has no `script-src` (see `web/next.config.ts`); test-gateway
   payments are counted as revenue while `PAYMENT_PROVIDER=test`.
 - PR #1 still needs the upstream owner's review and merge. Its title and description should say phases 1–4.
 - `gh` isn't installed, so PR text must be edited on GitHub by hand (or install it with `brew install gh && gh auth login`).

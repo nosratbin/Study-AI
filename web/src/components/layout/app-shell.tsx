@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import {
   Award,
@@ -29,6 +29,7 @@ import {
   Medal,
   Megaphone,
   ScrollText,
+  Search,
   GraduationCap,
   Library,
   UserCheck,
@@ -47,6 +48,7 @@ import {
 import { Logo, Spinner } from "@/components/ui";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { GuestNotice } from "@/components/auth/guest-access";
+import { QuickSearch } from "@/components/layout/quick-search";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/vengeance/sheet";
 import { useAuth } from "@/lib/auth";
@@ -142,12 +144,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = path.startsWith("/admin/partners") ? "/admin/institutions" : path; // a tab of Institutions, not a nav item
   const { user, logout } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
   const nav = forRole(NAV, user?.role);
   const bottom = forRole(BOTTOM, user?.role);
   const inMore = !bottom.some((i) => isActive(pathname, i.href));
   // App pages are client components, so they can't export `metadata`; React hoists this <title> into <head>.
   // Longest match wins, so /projects/review is "Project reviews", not "Project Lab".
   const section = NAV.filter((i) => isActive(pathname, i.href)).sort((a, b) => b.href.length - a.href.length)[0];
+
+  // Keep the current page's item in sight in the scrolling sidebar. `user` too: the shell is hidden until it is known.
+  useEffect(() => {
+    // In braces: newer browsers return a promise from scrollIntoView, and React would call it as the cleanup.
+    sidebar.current?.querySelector("[aria-current=page]")?.scrollIntoView({ block: "nearest" });
+  }, [pathname, user]);
 
   // The sheet is mobile-only; close it if the viewport grows to desktop (tablet rotation) so no invisible overlay is left behind.
   useEffect(() => {
@@ -159,7 +169,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      {section && <title>{`${section.label} · IccheGhuri`}</title>}
+      <title>{section ? `${section.label} · IccheGhuri` : "IccheGhuri"}</title>
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-line bg-card lg:flex">
         <div className="flex items-center justify-between py-4 pl-5 pr-3">
           <Link href="/dashboard" aria-label="Dashboard">
@@ -167,7 +177,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <NotificationBell />
         </div>
-        <nav className="flex-1 overflow-y-auto px-3 [scrollbar-width:thin]" aria-label="App">
+        <div className="px-3 pb-3">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="flex h-10 w-full items-center gap-3 rounded-xl border border-line px-3 text-sm text-muted transition-colors hover:border-brand-200 hover:text-ink"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Control+K Meta+K"
+          >
+            <Search className="size-4" aria-hidden /> Search
+            <kbd className="ml-auto rounded-md border border-line bg-surface px-1.5 py-0.5 font-sans text-[11px]" aria-hidden>
+              Ctrl K
+            </kbd>
+          </button>
+        </div>
+        <nav ref={sidebar} className="flex-1 overflow-y-auto px-3 [scrollbar-width:thin]" aria-label="App">
           <ul className="space-y-0.5">
             {nav.map((item) => (
               <li key={item.href}>
@@ -198,7 +222,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/dashboard" aria-label="Dashboard">
             <Logo />
           </Link>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center sm:gap-1">
+            <button type="button" onClick={() => setSearchOpen(true)} className="grid size-10 place-items-center rounded-lg text-muted" aria-label="Search" aria-haspopup="dialog">
+              <Search className="size-5" aria-hidden />
+            </button>
             <NotificationBell />
             <ThemeToggle className="size-10" />
             <button onClick={() => logout()} className="grid size-10 place-items-center rounded-lg text-muted" aria-label="Log out">
@@ -254,6 +281,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </li>
         </ul>
       </nav>
+
+      <QuickSearch open={searchOpen} onOpenChange={setSearchOpen} pages={nav.filter((i) => i.available)} />
 
       <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
         <SheetContent side="bottom" className="max-h-[85vh] rounded-t-2xl bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">

@@ -106,6 +106,7 @@ class DashboardStats(BaseModel):
     latest_score_percent: int | None
     saved_opportunities: int
     unread_notifications: int
+    review_due: int = 0  # missed test questions to look at again today
 
 
 class WeekActivity(BaseModel):

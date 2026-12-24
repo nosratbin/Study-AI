@@ -13,8 +13,12 @@ from fastapi import Request
 from app.core.errors import ApiError
 
 
+SWEEP_AT = 10_000  # keys held before idle ones are dropped
+
+
 class RateLimiter:
     def __init__(self) -> None:
+        self._idle_after: dict[str, float] = {}  # key: when its last hit stops counting
         self._hits: dict[str, deque[float]] = defaultdict(deque)
         self._lock = threading.Lock()
 
@@ -22,17 +26,25 @@ class RateLimiter:
         """Record a hit. Returns seconds to wait if over the limit, else None."""
         now = time.monotonic()
         with self._lock:
+            if len(self._hits) >= SWEEP_AT:
+                self._sweep(now)
             q = self._hits[key]
             while q and q[0] <= now - window_s:
                 q.popleft()
             if len(q) >= limit:
                 return window_s - (now - q[0])
             q.append(now)
+            self._idle_after[key] = now + window_s
             return None
+
+    def _sweep(self, now: float) -> None:
+        for key in [k for k, t in self._idle_after.items() if t <= now]:
+            del self._hits[key], self._idle_after[key]
 
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._idle_after.clear()
 
 
 limiter = RateLimiter()

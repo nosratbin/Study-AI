@@ -10,7 +10,7 @@ from app.core.deps import CurrentUser, DbSession
 from app.core.errors import ApiError
 from app.models import Notification, Role
 from app.schemas.phase5 import NotificationList, NotificationOut, UnreadCount
-from app.services.notify import sync_deadline_reminders
+from app.services.notify import sync_deadline_reminders, sync_plan_reminder
 from app.services.opportunities import aware
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -34,7 +34,7 @@ def _mine(db, user, notification_id: uuid.UUID) -> Notification:
 
 
 def _sync(db, user) -> None:
-    if user.role == Role.student and sync_deadline_reminders(db, user.id):
+    if user.role == Role.student and sync_deadline_reminders(db, user.id) + sync_plan_reminder(db, user.id):
         db.commit()
 
 
@@ -51,7 +51,7 @@ def list_notifications(user: CurrentUser, db: DbSession, unread_only: bool = Que
 
 @router.get("/unread-count", response_model=UnreadCount)
 def unread_count(user: CurrentUser, db: DbSession):
-    _sync(db, user)  # cheap: one indexed query when nothing is due
+    _sync(db, user)  # cheap: two indexed queries when nothing is due
     return UnreadCount(unread=_unread(db, user.id))
 
 

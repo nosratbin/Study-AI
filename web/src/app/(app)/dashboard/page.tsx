@@ -11,6 +11,7 @@ import {
   Clock,
   PlayCircle,
   RefreshCw,
+  RotateCcw,
   Trophy,
   type LucideIcon,
 } from "lucide-react";
@@ -86,6 +87,25 @@ function StudentDashboard() {
           note={score !== null ? `Latest score ${score}%` : undefined} />
         <Stat i={4} icon={Trophy} label="Saved opportunities" value={data.stats.saved_opportunities} />
       </section>
+
+      {data.stats.review_due > 0 && (
+        <Link
+          href="/assessment/review"
+          style={delay(4.5)}
+          className="animate-enter group flex items-center gap-4 rounded-card border border-brand-200 bg-brand-50 p-4 transition-colors hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-500 text-white">
+            <RotateCcw className="size-5" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-ink">
+              {data.stats.review_due} question{data.stats.review_due > 1 ? "s" : ""} to review today
+            </span>
+            <span className="block text-sm text-muted">You missed {data.stats.review_due > 1 ? "these" : "this"} in a test. Try again while it&apos;s fresh.</span>
+          </span>
+          <ArrowRight className="size-4 shrink-0 text-brand-600 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Card style={delay(5)} className="animate-enter shadow-card">

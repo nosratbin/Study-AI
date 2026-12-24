@@ -80,7 +80,7 @@ export function GuestNotice() {
 
   return (
     <div role="status" className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
-      <p className="min-w-0 flex-1 text-muted">
+      <p className="min-w-0 flex-1 basis-60 text-muted">
         <span className="font-medium text-ink">Guest {user.role}.</span>{" "}
         {readOnly
           ? "You can look around but not change anything. The students you see are samples."

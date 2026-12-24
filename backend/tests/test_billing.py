@@ -291,3 +291,23 @@ def test_checkout_url_uses_web_app(client, db_session, plans):
     student(client)
     r = client.post("/api/subscriptions", json={"plan_slug": "plus"})
     assert urlparse(r.json()["checkout_url"]).path.startswith("/billing/checkout/")
+
+
+def test_a_plan_about_to_end_is_reminded_once_unless_cancelled(client, db_session, plans):
+    student(client)
+    buy(client)
+    reminders = lambda: [n for n in client.get("/api/notifications").json()["items"] if n["kind"] == "deadline"]  # noqa: E731
+    assert reminders() == []
+    sub = db_session.query(Subscription).one()
+    sub.current_period_end = datetime.now(UTC) + timedelta(days=2)
+    sub.cancel_at_period_end = True
+    db_session.commit()
+    assert reminders() == []
+    sub.cancel_at_period_end = False
+    db_session.commit()
+    (n,) = reminders()
+    assert "ends in 2 days" in n["title"] and n["link"] == "/billing"
+    client.delete(f"/api/notifications/{n['id']}")
+    assert reminders() == []
+    buy(client)  # renewed: the new end is a month later
+    assert reminders() == []

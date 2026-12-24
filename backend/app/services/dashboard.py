@@ -30,6 +30,7 @@ from app.schemas.student import (
     ModuleStatus,
     NextLesson,
 )
+from app.services import review
 
 # Single source of truth for which modules exist and when they ship.
 MODULES: list[tuple[str, str, int]] = [
@@ -136,6 +137,7 @@ def build_dashboard(db: Session, user: User) -> DashboardOut:
             latest_score_percent=round(100 * latest.score / latest.max_score) if latest and latest.max_score else None,
             saved_opportunities=saved_count,
             unread_notifications=unread,
+            review_due=review.due_count(db, user.id),
         ),
         continue_learning=continue_learning,
         recommended_courses=cards[:6],

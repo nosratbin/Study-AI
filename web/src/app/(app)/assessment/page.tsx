@@ -17,7 +17,13 @@ export default function AssessmentsPage() {
 
   return (
     <div className="space-y-8 animate-fade-up">
-      <PageHeader title="Skill Assessment" subtitle="Find your level, see your strengths and get a learning path that fits you. Scores come only from fixed answer keys." />
+      <PageHeader title="Skill Assessment" subtitle="Find your level, see your strengths and get a learning path that fits you. Scores come only from fixed answer keys.">
+        {data.some((a) => !a.is_placement && a.attempts > 0) && (
+          <ButtonLink href="/assessment/review" variant="secondary" className="shrink-0 self-start sm:self-auto">
+            <RotateCcw className="size-4" aria-hidden /> Review mistakes
+          </ButtonLink>
+        )}
+      </PageHeader>
 
       {placement.map((a) => (
         <Card key={a.id} as="section" className="overflow-hidden border-brand-200 p-0">

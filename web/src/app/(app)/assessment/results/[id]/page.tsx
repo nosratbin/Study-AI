@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, ChevronDown, Compass, Map, Target, ThumbsUp, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, Compass, Map, RotateCcw, Target, ThumbsUp, XCircle } from "lucide-react";
+import { CodeText } from "@/components/learning/code-text";
 import { Alert, Badge, Button, ButtonLink, Card, LoadError, Progress, Spinner } from "@/components/ui";
 import StatsCounter from "@/components/vengeance/stats-counter";
 import { CourseCard } from "@/components/learning/course-card";
@@ -157,9 +158,16 @@ export default function ResultPage() {
               <p className="mt-1 text-sm text-muted">No weak topics. Nice work!</p>
             )}
           </div>
-          <ButtonLink href="/roadmap" variant="secondary" size="sm">
-            <Map className="size-4" aria-hidden /> See my roadmap
-          </ButtonLink>
+          <div className="flex flex-wrap gap-2">
+            {!r.is_placement && !r.is_final_exam && r.score < r.max_score && (
+              <ButtonLink href="/assessment/review" size="sm">
+                <RotateCcw className="size-4" aria-hidden /> Practise what you missed
+              </ButtonLink>
+            )}
+            <ButtonLink href="/roadmap" variant="secondary" size="sm">
+              <Map className="size-4" aria-hidden /> See my roadmap
+            </ButtonLink>
+          </div>
         </Card>
       </div>
 
@@ -188,15 +196,15 @@ export default function ResultPage() {
               <li key={item.question_id} className="p-5">
                 <p className="flex gap-2 font-medium">
                   {item.is_correct ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-success" aria-label="Correct" /> : <XCircle className="mt-0.5 size-5 shrink-0 text-danger" aria-label="Incorrect" />}
-                  <span className="whitespace-pre-wrap">
-                    {i + 1}. {item.prompt}
+                  <span className="min-w-0 whitespace-pre-wrap">
+                    {i + 1}. <CodeText>{item.prompt}</CodeText>
                   </span>
                 </p>
                 <p className="mt-2 pl-7 text-sm">
                   <span className="text-muted">Your answer: </span>
-                  {item.your_answer !== null ? <span className={item.is_correct ? "text-success" : "text-danger"}>{item.options[item.your_answer]}</span> : <span className="text-muted italic">Not answered</span>}
+                  {item.your_answer !== null ? <span className={item.is_correct ? "text-success" : "text-danger"}><CodeText>{item.options[item.your_answer]}</CodeText></span> : <span className="text-muted italic">Not answered</span>}
                 </p>
-                {item.explanation && <p className="mt-2 ml-7 rounded-lg bg-surface px-3 py-2 text-sm text-muted">{item.explanation}</p>}
+                {item.explanation && <p className="mt-2 ml-7 rounded-lg bg-surface px-3 py-2 text-sm text-muted"><CodeText>{item.explanation}</CodeText></p>}
               </li>
             ))}
           </ol>

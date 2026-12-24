@@ -1,7 +1,7 @@
 """Schemas for courses, lessons, progress, roadmap, assessments and the AI tutor."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
@@ -171,6 +171,38 @@ class ReviewItem(BaseModel):
     your_answer: int | None
     is_correct: bool
     explanation: str | None
+
+
+class ReviewCardOut(BaseModel):
+    """A missed question that is due again. No answer key, like every question."""
+
+    question_id: str
+    prompt: str
+    options: list[str]
+    topic_tag: str
+    assessment_title: str
+    step: int  # right answers in a row
+
+
+class ReviewDeckOut(BaseModel):
+    due: int
+    learning: int  # still coming back, due today or later
+    learned: int
+    next_due: date | None  # the first date after today
+    cards: list[ReviewCardOut]
+
+
+class ReviewAnswerIn(BaseModel):
+    option: int = Field(ge=0, le=9)
+
+
+class ReviewAnswerOut(BaseModel):
+    """Right or wrong and why; never which option was the right one."""
+
+    is_correct: bool
+    explanation: str | None
+    step: int
+    due_on: date | None  # None = learned
 
 
 class ResultOut(BaseModel):

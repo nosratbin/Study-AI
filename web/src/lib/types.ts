@@ -60,6 +60,8 @@ export interface Dashboard {
     latest_score_percent: number | null;
     saved_opportunities: number;
     unread_notifications: number;
+    /** Missed test questions to look at again today. */
+    review_due: number;
   };
   continue_learning: {
     course_id: string;
@@ -232,6 +234,41 @@ export interface ReviewItem {
   your_answer: number | null;
   is_correct: boolean;
   explanation: string | null;
+}
+
+/** A missed topic-test question that is due again (/assessment/review). */
+export interface ReviewCard {
+  question_id: string;
+  prompt: string;
+  options: string[];
+  topic_tag: string;
+  assessment_title: string;
+  /** Right answers in a row so far. */
+  step: number;
+}
+
+export interface ReviewDeck {
+  due: number;
+  learning: number;
+  learned: number;
+  next_due: string | null;
+  cards: ReviewCard[];
+}
+
+export interface ReviewAnswer {
+  is_correct: boolean;
+  explanation: string | null;
+  step: number;
+  /** null once the question is learned. */
+  due_on: string | null;
+}
+
+/** One quick-search result. `ref` is a course's slug, otherwise an id. */
+export interface SearchHit {
+  kind: "course" | "lesson" | "opportunity";
+  ref: string;
+  title: string;
+  note: string;
 }
 
 export interface AssessmentResult {

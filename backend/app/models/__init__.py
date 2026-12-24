@@ -39,13 +39,13 @@ from app.models.institution import (
     Partner,
 )
 from app.models.knowledge import KnowledgeChunk
-from app.models.learning import Assessment, AssessmentQuestion, AssessmentResult, Course, LearningProgress, Lesson
+from app.models.learning import Assessment, AssessmentQuestion, AssessmentResult, Course, LearningProgress, Lesson, ReviewCard
 from app.models.user import EmailVerification, RevokedToken, StudentProfile, TeacherApplication, TeacherProfile, User
 
 __all__ = [
     "AIConversation", "AIDailyUse", "AIMessage", "Academy", "Application", "Assessment", "AssessmentQuestion", "AssessmentResult",
     "AuditLog", "BusinessInsight", "Career", "CareerGoal", "Certificate", "ContactMessage", "Coupon", "CouponRedemption", "Course", "EducationLevel", "EmailVerification", "Entitlement", "Expense", "GoogleConnection", "Institution", "InstitutionAssignment", "InstitutionInvite", "InstitutionLicense", "InstitutionMember", "Invoice", "KnowledgeChunk", "Language",
     "LearningProgress", "Lesson", "MentorshipSession", "MoodCheckin", "Notification", "Opportunity", "Partner", "Payment", "Product", "Project",
-    "ProjectChallenge", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask", "WorkSession",
+    "ProjectChallenge", "ReviewCard", "RevokedToken", "Role", "ScholarshipGrant", "SavedOpportunity", "SkillRecord", "StudentProfile", "StudyTask", "WorkSession",
     "Subscription", "SubscriptionPlan", "SupportRequest", "SupportResource", "TeacherApplication", "TeacherProfile", "User",
 ]

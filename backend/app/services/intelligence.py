@@ -304,10 +304,11 @@ def performance(db: Session, raw: str) -> dict:
                          .select_from(AIMessage).join(AIConversation, AIConversation.id == AIMessage.conversation_id)
                          .join(User, User.id == AIConversation.user_id)
                          .where(AIMessage.role == ChatRole.assistant, AIMessage.created_at >= s_start, AIMessage.created_at < s_end,
-                                User.role == Role.student)).one()
+                                User.role == Role.student, User.is_guest.is_(False))).one()
     ai_users = db.scalar(select(func.count(func.distinct(AIConversation.user_id))).select_from(AIMessage)
                          .join(AIConversation, AIConversation.id == AIMessage.conversation_id).join(User, User.id == AIConversation.user_id)
-                         .where(AIMessage.created_at >= s_start, AIMessage.created_at < s_end, User.role == Role.student)) or 0
+                         .where(AIMessage.created_at >= s_start, AIMessage.created_at < s_end, User.role == Role.student,
+                                User.is_guest.is_(False))) or 0
     new_students = db.scalar(select(func.count()).select_from(User).where(
         User.role == Role.student, User.is_guest.is_(False), User.created_at >= s_start, User.created_at < s_end)) or 0
     lic_paid = db.execute(select(func.count(), func.coalesce(func.sum(InstitutionLicense.amount), 0)).where(

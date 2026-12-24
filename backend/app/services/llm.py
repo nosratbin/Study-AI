@@ -281,7 +281,9 @@ class ChainProvider:
             try:
                 return provider.generate(system, turns, json_schema=json_schema, temperature=temperature,
                                          max_tokens=max_tokens, final=i == len(self.chat) - 1)
-            except _ModelUnavailable as e:
+            except (_ModelUnavailable, ApiError) as e:  # ApiError: unreachable, a rejected key, an empty answer
+                if i == len(self.chat) - 1:
+                    raise
                 last_status = e.status
                 log.info("%s unavailable (%s), trying the next provider", provider.name, e.status)
         raise ApiError(503 if last_status in (429, 503) else 502, "ai_busy",  # pragma: no cover - last raises

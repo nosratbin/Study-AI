@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { ChevronDown, Pencil } from "lucide-react";
+import { CodeText } from "@/components/learning/code-text";
 import { Alert, Button, Field, Input, LoadError, PageHeader, Spinner, Textarea } from "@/components/ui";
 import { AnimatedBadge } from "@/components/beui/animated-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/beui/card";
@@ -163,8 +164,8 @@ function QuestionRow({ n, q, onChange }: { n: number; q: AdminQuestion; onChange
     return (
       <li className="rounded-xl border border-line p-4">
         <div className="flex items-start justify-between gap-3">
-          <p className="whitespace-pre-wrap text-sm font-medium">
-            {n}. {q.prompt}
+          <p className="min-w-0 whitespace-pre-wrap text-sm font-medium">
+            {n}. <CodeText>{q.prompt}</CodeText>
           </p>
           <Button variant="ghost" size="sm" onClick={edit} aria-label={`Edit question ${n}`}>
             <Pencil className="size-4" aria-hidden />
@@ -174,12 +175,12 @@ function QuestionRow({ n, q, onChange }: { n: number; q: AdminQuestion; onChange
           {q.options.map((o, i) => (
             <li key={i} className={i === q.correct_option ? "font-medium text-success" : "text-muted"}>
               {i === q.correct_option ? "✓ " : "· "}
-              {o}
+              <CodeText>{o}</CodeText>
               {i === q.correct_option && <span className="sr-only"> (correct answer)</span>}
             </li>
           ))}
         </ul>
-        {q.explanation && <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-xs text-muted">{q.explanation}</p>}
+        {q.explanation && <p className="mt-2 rounded-lg bg-surface px-3 py-2 text-xs text-muted"><CodeText>{q.explanation}</CodeText></p>}
       </li>
     );
 

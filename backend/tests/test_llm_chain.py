@@ -67,6 +67,20 @@ def test_all_groq_models_failing_falls_back_to_gemini_then_zai():
     assert res.text == "from glm"
 
 
+def _unreachable(req: httpx.Request):
+    raise httpx.ConnectError("no route", request=req)
+
+
+@pytest.mark.parametrize("gemini", [
+    _unreachable,
+    lambda r: httpx.Response(403, json={"error": {"message": "API key rejected"}}),
+    lambda r: _gemini_ok(" "),
+], ids=["unreachable", "rejected-key", "empty-answer"])
+def test_any_gemini_failure_hands_over_to_the_next_provider(gemini):
+    zai = _compat("zai", ("glm-4.5-flash",), lambda r: _openai_ok("glm-4.5-flash", "from glm"))
+    assert ChainProvider([_gemini(gemini), zai], None).generate("s", TURNS).text == "from glm"
+
+
 def test_last_provider_failing_raises_a_friendly_error():
     groq = _compat("groq", ("a",), lambda r: httpx.Response(429, json={"error": {"message": "Rate limit"}}))
     gemini = _gemini(lambda r: httpx.Response(429, json={"error": {"message": "quota"}}))

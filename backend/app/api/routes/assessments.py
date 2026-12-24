@@ -26,7 +26,7 @@ from app.schemas.learning import (
     TopicScore,
 )
 from app.models.enums import AssessmentKind, AssessmentTier
-from app.services import commerce
+from app.services import commerce, review
 from app.services.assessment import TIME_GRACE_S, pct, recommend_level, score_attempt, strengths_weaknesses
 from app.services.learning import course_card, lesson_counts, load_progress
 
@@ -148,6 +148,7 @@ def submit_attempt(attempt_id: uuid.UUID, body: SubmitIn, user: StudentUser, db:
         db.commit()
         raise ApiError(409, "attempt_expired", "Time ran out for this attempt, so it was closed. You can start a new one.")
     _finalize(db, user, a, r, {str(k): v for k, v in body.answers.items()})
+    review.add_mistakes(db, a, r)
     commerce.after_exam(db, user, a)
     db.commit()
     return _result_out(db, user, a, r)

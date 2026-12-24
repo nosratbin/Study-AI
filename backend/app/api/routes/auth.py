@@ -58,6 +58,7 @@ def issue_session(request: Request, response: Response, user: User, native: bool
 
 def _send_check(db, user: User, tasks: BackgroundTasks, reset: bool = False) -> VerificationOut:
     """Start a new email check (unless one was sent moments ago) and say when the next one may be asked for."""
+    db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))  # a double click sends one email
     wait = verification.resend_wait(db, user)
     if wait == 0:
         tasks.add_task(mailer.send, verification.start(db, user, reset))
@@ -236,7 +237,13 @@ def google(body: GoogleIn, request: Request, response: Response, db: DbSession):
             )
             user.student_profile = StudentProfile()
             db.add(user)
-            db.flush()  # apply column defaults (is_active, token_version)
+            try:
+                db.flush()  # apply column defaults (is_active, token_version)
+            except IntegrityError:  # a double click: the other request has just created this account
+                db.rollback()
+                user = db.scalar(select(User).where(User.firebase_uid == ident.uid))
+                if not user:
+                    raise ApiError(409, "try_again", "We couldn't finish signing you in. Please try again.") from None
     if not user.is_active:
         raise ApiError(403, "account_disabled", "This account has been disabled. Contact support.")
     user.last_login_at = datetime.now(UTC)

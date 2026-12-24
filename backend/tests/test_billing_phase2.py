@@ -3,6 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from app.models import AuditLog, CouponRedemption, Notification, Payment, Role, Subscription, User
 from app.models.enums import PaymentStatus, SubscriptionStatus
@@ -225,6 +226,21 @@ def test_refunding_a_renewal_only_removes_that_period(client, db_session, plans)
     db_session.refresh(sub)
     assert sub.status == SubscriptionStatus.active
     assert abs((sub.current_period_end.replace(tzinfo=UTC) - end_one.replace(tzinfo=UTC)).total_seconds()) < 5
+
+
+def test_a_refund_that_another_request_already_made_is_refused(client, db_session, plans):
+    student(client)
+    buy(client, "plus", "monthly")
+    buy(client, "plus", "yearly")
+    logout(client)
+    admin = staff(db_session)
+    held = db_session.query(Payment).filter_by(billing_cycle="monthly").one()
+    end = db_session.query(Subscription).one().current_period_end
+    db_session.execute(update(Payment).where(Payment.id == held.id).values(status=PaymentStatus.refunded).execution_options(synchronize_session=False))
+    assert held.status == PaymentStatus.paid  # what a second click, sent at the same moment, still believes
+    r = client.post(f"/api/admin/payments/{held.id}/refund", headers=admin, json={"reason": "Double click"})
+    assert r.status_code == 409
+    assert db_session.query(Subscription).one().current_period_end == end  # the month isn't taken back twice
 
 
 # ---------- expenses and reports ----------
