@@ -261,6 +261,7 @@ def ai_feedback(project_id: uuid.UUID, user: StudentUser, db: DbSession, llm: An
     )
     content = (f"Project title: {p.title}\nSummary: {p.description or '-'}\nLinks: {p.repo_url or '-'} {p.colab_url or '-'}\n"
                f"Write-up:\n<<<\n{(p.documentation or '')[:8000]}\n>>>")
+    db.commit()  # give the database connection back while the model answers
     res = llm.generate(system, [ChatTurn("user", content)], json_schema=DETAILED_SCHEMA if detailed else FEEDBACK_SCHEMA,
                        temperature=0.3, max_tokens=2500 if detailed else 1200)
     if res.blocked:

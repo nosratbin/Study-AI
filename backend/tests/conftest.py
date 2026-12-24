@@ -20,6 +20,7 @@ from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
+from tests.fakes import FakeLLM
 
 
 @pytest.fixture()
@@ -45,6 +46,7 @@ def client(db_session):
     from app.services.email import OUTBOX
 
     OUTBOX.clear()
+    FakeLLM.session = db_session
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()

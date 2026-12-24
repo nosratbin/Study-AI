@@ -120,6 +120,7 @@ def chat(body: ChatIn, user: CurrentUser, db: DbSession, llm: LLM):
     sources = retrieve(db, llm, body.message, level)
     prompt = system_prompt(level, language, is_minor, sources,
                            lesson_context=f"{lesson.title}\n\n{lesson.content_md}" if lesson else None)
+    db.commit()  # give the database connection back while the model answers
     result = llm.generate(prompt, [*history, ChatTurn(role="user", content=body.message)])
     reply = BLOCKED_REPLY[language] if result.blocked else result.text
 
@@ -187,6 +188,7 @@ def generate_quiz(body: QuizIn, user: CurrentUser, db: DbSession, llm: LLM):
     profile = user.student_profile
     level = profile.education_level if profile else None
     language = _language(user, body.language, body.topic)
+    db.commit()  # give the database connection back while the model answers
     result = llm.generate(quiz_prompt(level, language, body.count), [ChatTurn(role="user", content=body.topic)],
                           json_schema=QUIZ_SCHEMA, temperature=0.3, max_tokens=4096)
     if result.blocked:

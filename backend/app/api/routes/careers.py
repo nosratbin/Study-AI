@@ -107,6 +107,7 @@ def ai_plan(slug: str, user: StudentUser, db: DbSession, llm: Annotated[LLMProvi
     content = (f"Career: {c.title} ({c.field})\nSummary: {c.summary}\nSkills the student has: {', '.join(have) or 'none yet'}\n"
                f"Skills to build: {', '.join(missing) or 'none'}\nIccheGhuri courses: {', '.join(courses) or 'none'}\n"
                f"Typical education paths: {'; '.join(c.education_paths or []) or '-'}")
+    db.commit()  # give the database connection back while the model answers
     res = llm.generate(system, [ChatTurn("user", content)], json_schema=PLAN_SCHEMA, temperature=0.4, max_tokens=1500)
     if res.blocked:
         raise ApiError(422, "ai_blocked", "The AI couldn't write a plan for this career. Please try again.")

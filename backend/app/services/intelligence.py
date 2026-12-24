@@ -235,6 +235,7 @@ def generate_insight(db: Session, admin: User, llm) -> BusinessInsight:
     from app.services.llm import ChatTurn, parse_json
 
     snap, _ = snapshot(db)
+    db.commit()  # give the database connection back while the model answers
     result = llm.generate(SYSTEM, [ChatTurn(role="user", content=json.dumps(snap, default=str))], json_schema=INSIGHT_SCHEMA,
                           temperature=0.2, max_tokens=1500)
     if result.blocked or not result.text:

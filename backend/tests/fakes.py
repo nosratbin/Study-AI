@@ -20,6 +20,10 @@ def _vec(text: str) -> list[float]:
 
 class FakeLLM:
     name = "fake"
+    session = None  # the test's database session, set by the `client` fixture
+
+    def _check_connection_released(self):
+        assert not (self.session and self.session.in_transaction()), "commit before calling the model: it holds a database connection"
 
     def __init__(self, reply: str = "Here is a step-by-step answer.", blocked: bool = False, quiz: dict | None = None):
         self.reply, self.blocked, self.quiz = reply, blocked, quiz
@@ -27,6 +31,7 @@ class FakeLLM:
         self.embed_calls = 0
 
     def generate(self, system, turns, *, json_schema=None, temperature=0.4, max_tokens=2048):
+        self._check_connection_released()
         self.calls.append({"system": system, "turns": turns, "json_schema": json_schema})
         if self.blocked:
             return LLMResult(text="", blocked=True)
@@ -36,4 +41,6 @@ class FakeLLM:
 
     def embed(self, texts, *, task):
         self.embed_calls += 1
+        if task == "query":
+            self._check_connection_released()
         return [_vec(t) for t in texts]

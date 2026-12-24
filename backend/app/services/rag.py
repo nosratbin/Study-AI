@@ -162,6 +162,7 @@ def retrieve(db: Session, llm: LLMProvider, query: str, level: EducationLevel | 
         has_any = db.scalar(select(KnowledgeChunk.id).where(KnowledgeChunk.embedding.is_not(None)).limit(1))
         if not has_any:
             return []
+        db.commit()  # give the database connection back while Gemini embeds the question
         qvec = llm.embed([query], task="query")[0]
     except ApiError as e:
         log.warning("retrieval skipped: %s", e.code)
