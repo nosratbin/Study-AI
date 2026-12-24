@@ -105,7 +105,7 @@ export default function TeacherCoursesPage() {
                 <p className="mt-1 text-xs text-muted">
                   {levelLabel(c.level)} · {categoryLabel(c.category)} · {c.lesson_count} lessons · {c.estimated_hours}h
                 </p>
-                <p className="mt-2 line-clamp-2 flex-1 text-sm text-muted">{c.description || "No description yet."}</p>
+                <p className="mt-2 mb-auto line-clamp-2 text-sm text-muted">{c.description || "No description yet."}</p>
                 <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
                   {!c.can_edit && (
                     <>

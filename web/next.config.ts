@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${BACKEND_URL}/api/:path*` }];
   },
+  // Nobody links to these, but staff type them: both home pages live at /dashboard.
+  async redirects() {
+    return ["/admin", "/teacher"].map((source) => ({ source, destination: "/dashboard", permanent: false }));
+  },
   async headers() {
     return [
       {

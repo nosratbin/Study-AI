@@ -171,7 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
           <NotificationBell />
         </div>
-        <nav className="flex-1 overflow-y-auto px-3" aria-label="App">
+        <nav className="flex-1 overflow-y-auto px-3 [scrollbar-width:thin]" aria-label="App">
           <ul className="space-y-0.5">
             {nav.map((item) => (
               <li key={item.href}>

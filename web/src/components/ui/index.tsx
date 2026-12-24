@@ -54,8 +54,9 @@ export function ButtonLink({ href, variant = "primary", size = "md", className, 
 
 export function Card({ className, children, as: As = "div" }: { className?: string; children: ReactNode; as?: "div" | "section" | "article" }) {
   // Default padding unless the caller sets its own (`p-0` for edge-to-edge content like lists and chat).
-  // twMerge resolves conflicts (p-0, px-*, sm:p-*) so the caller's padding always wins.
-  return <As className={twMerge("rounded-card border border-line bg-card shadow-card p-5 sm:p-6", className)}>{children}</As>;
+  // twMerge resolves conflicts (p-0, px-*, sm:p-*) so the caller's padding wins.
+  // The breakpoint sits on the variable: a default `sm:p-6` would survive a caller's plain `p-0`.
+  return <As className={twMerge("rounded-card border border-line bg-card shadow-card p-(--card-p) [--card-p:1.25rem] sm:[--card-p:1.5rem]", className)}>{children}</As>;
 }
 
 /* ---------- Badge ---------- */

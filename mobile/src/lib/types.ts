@@ -125,7 +125,7 @@ export interface NextLesson {
   duration_min: number;
 }
 
-export type StageStatus = "completed" | "current" | "upcoming" | "locked";
+export type StageStatus = "completed" | "current" | "upcoming";
 
 export interface RoadmapStage {
   key: string;
@@ -136,7 +136,6 @@ export interface RoadmapStage {
   skipped_by_assessment: boolean;
   courses: CourseCard[];
   next_lesson: NextLesson | null;
-  available_in_phase: number | null;
 }
 
 export interface Roadmap {

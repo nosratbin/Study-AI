@@ -140,7 +140,7 @@ function CareerTile({ career: c }: { career: CareerCard }) {
         </Link>
       </h3>
       <p className="text-xs font-medium text-muted">{c.field}</p>
-      <p className="mt-2 line-clamp-3 flex-1 text-sm text-muted">{c.summary}</p>
+      <p className="mt-2 mb-auto line-clamp-3 text-sm text-muted">{c.summary}</p>
       <div className="mt-4 space-y-1.5">
         <div className="flex justify-between text-xs">
           <span className="text-muted">Match</span>

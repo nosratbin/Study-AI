@@ -118,7 +118,7 @@ export default function OpportunitiesPage() {
         </div>
       </section>
 
-      {/* ---------- Status ---------- */}
+      {/* ---------- Sign up ---------- */}
       <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:py-24">
         <ScrollReveal y={12} blur={0} duration={0.5}>
           <Empty className="rounded-[24px] border border-solid border-line bg-card px-6 py-14 md:py-16">
@@ -127,10 +127,10 @@ export default function OpportunitiesPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element -- static brand vector */}
                 <img src="/brand/iccheghuri-symbol.svg" alt="" width={256} height={256} className="h-auto w-14 -rotate-6" aria-hidden />
               </EmptyMedia>
-              <EmptyTitle className="text-2xl font-semibold text-ink">Verified listings are being prepared</EmptyTitle>
+              <EmptyTitle className="text-2xl font-semibold text-ink">See the listings that fit you</EmptyTitle>
               <EmptyDescription className="text-[15px] text-muted">
-                Our team is checking opportunities against their official sources. Create an account to get matched and reminded
-                when they&apos;re published.
+                Create a free account to read every verified listing, get matched by your level and interests, and be reminded
+                before a saved one closes.
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="max-w-none flex-row flex-wrap justify-center gap-3">

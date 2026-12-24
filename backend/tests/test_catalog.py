@@ -93,7 +93,7 @@ def test_roadmap_skips_empty_stages(client, db_session):
     current = [s for s in road["stages"] if s["status"] == "current"]
     assert len(current) == 1 and sum(c["lesson_count"] for c in current[0]["courses"]) > 0
     for s in road["stages"]:
-        if s["status"] != "locked" and s["courses"] and not sum(c["lesson_count"] for c in s["courses"]):
+        if s["courses"] and not sum(c["lesson_count"] for c in s["courses"]):
             assert s["status"] == "upcoming" and all(c["coming_soon"] for c in s["courses"])
 
 

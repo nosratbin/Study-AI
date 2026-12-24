@@ -1,4 +1,5 @@
-from app.models import Course, Lesson, Role, User
+from app.models import Course, Lesson, Project, Role, User
+from app.models.enums import ProjectStatus
 from app.seed import seed_courses
 from tests.conftest import ONBOARDING, register
 
@@ -83,7 +84,7 @@ def test_roadmap_progression(client, db_session):
     assert all(c["level"] == "college" for c in st["python"]["courses"])
     # No college ML course exists, so the nearest level's course is offered.
     assert st["machine_learning"]["courses"] and st["machine_learning"]["status"] == "upcoming"
-    assert st["projects"]["status"] == "locked" and st["projects"]["available_in_phase"] == 4
+    assert st["projects"]["status"] == "upcoming"
     assert st["python"]["next_lesson"]["lesson_title"] == "Variables and types"
 
     for l in client.get("/api/courses/python-fundamentals-college").json()["lessons"]:
@@ -92,6 +93,16 @@ def test_roadmap_progression(client, db_session):
     st = {s["key"]: s for s in rm["stages"]}
     assert st["python"]["status"] == "completed" and st["python"]["percent"] == 100
     assert rm["current_stage"] == "ai_fundamentals" and rm["overall_percent"] == 25
+
+    # The project stage is done once a project has been reviewed, not when it is only a draft.
+    user = db_session.query(User).one()
+    project = Project(user_id=user.id, title="Rice leaf classifier")
+    db_session.add(project)
+    db_session.commit()
+    assert client.get("/api/learning/roadmap").json()["stages"][-1]["status"] == "upcoming"
+    project.status = ProjectStatus.reviewed
+    db_session.commit()
+    assert client.get("/api/learning/roadmap").json()["stages"][-1]["status"] == "completed"
 
 
 def test_roadmap_requires_onboarding(client, db_session):

@@ -41,7 +41,7 @@ function MindCare() {
       />
 
       <Alert tone="success">
-        <span className="inline-flex items-center gap-1.5 font-medium"><Lock className="size-4" aria-hidden /> Private.</span>{" "}
+        <span className="font-medium">Private.</span>{" "}
         Only you can see your check-ins and notes. Notes are encrypted, teachers can&apos;t see them, and nothing here affects your
         courses or scores. MindCare is not a medical service and doesn&apos;t give a diagnosis.
       </Alert>

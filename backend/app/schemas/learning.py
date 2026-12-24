@@ -89,7 +89,7 @@ class ProgressOut(BaseModel):
 
 # ---------- Roadmap ----------
 
-StageStatus = Literal["completed", "current", "upcoming", "locked"]
+StageStatus = Literal["completed", "current", "upcoming"]
 
 
 class RoadmapStage(BaseModel):
@@ -101,7 +101,6 @@ class RoadmapStage(BaseModel):
     skipped_by_assessment: bool
     courses: list[CourseCard]
     next_lesson: NextLesson | None
-    available_in_phase: int | None = None
 
 
 class RoadmapOut(BaseModel):

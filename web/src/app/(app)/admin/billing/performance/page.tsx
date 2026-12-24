@@ -48,7 +48,7 @@ export default function PerformancePage() {
             <optgroup label="Months">{options.slice(0, 12).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
             <optgroup label="Quarters">{options.slice(12).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</optgroup>
           </Select>
-          <Button variant="secondary" onClick={() => window.print()} disabled={!p}><Printer className="size-4" aria-hidden /> Print or save PDF</Button>
+          <Button variant="secondary" className="shrink-0 whitespace-nowrap" onClick={() => window.print()} disabled={!p}><Printer className="size-4" aria-hidden /> Print or save PDF</Button>
         </div>
       </div>
 

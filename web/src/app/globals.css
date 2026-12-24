@@ -190,6 +190,9 @@
 
 html {
   color-scheme: light;
+  /* Inherited by every scroller. This grey keeps 3:1 against the cards of both themes. */
+  --scrollbar-thumb: #7a7a7a;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 html.dark {
   color-scheme: dark;

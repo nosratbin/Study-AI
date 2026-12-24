@@ -4,26 +4,27 @@ Each stage collects published courses by category (see app/catalog.py).
 
 Stage status is derived from real lesson progress; a stage can also be skipped by
 scoring >= SKIP_STAGE_PCT on a published topic assessment for that stage.
+The last stage has no courses: it is done once a teacher has reviewed one of the student's projects.
 """
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models import Assessment, AssessmentResult, Course, User
-from app.models.enums import EducationLevel
+from app.models import Assessment, AssessmentResult, Course, Project, User
+from app.models.enums import EducationLevel, ProjectStatus
 from app.schemas.learning import RoadmapOut, RoadmapStage
 from app.services.assessment import SKIP_STAGE_PCT
 from app.services.learning import course_card, lesson_counts, load_progress, next_lesson_in
 
-STAGES: list[tuple[str, str, str, list[str], int | None]] = [
+STAGES: list[tuple[str, str, str, list[str]]] = [
     ("python", "Python Programming", "Variables, control flow, functions and data structures — the base for everything else.",
-     ["programming", "python"], None),
+     ["programming", "python"]),
     ("ai_fundamentals", "AI Fundamentals", "What AI is, types of machine learning, features, labels and evaluation.",
-     ["ai_fundamentals", "data_science"], None),
-    ("machine_learning", "Machine Learning", "Build, validate and tune models with real data.", ["machine_learning"], None),
+     ["ai_fundamentals", "data_science"]),
+    ("machine_learning", "Machine Learning", "Build, validate and tune models with real data.", ["machine_learning"]),
     ("deep_learning", "Deep Learning", "Neural networks, transformers, language models and agents.",
-     ["deep_learning", "nlp", "ai_agents"], None),
-    ("projects", "AI Project Development", "Build and present real AI projects in the AI Project Lab.", [], 4),
+     ["deep_learning", "nlp", "ai_agents"]),
+    ("projects", "AI Project Development", "Build and present real AI projects in the AI Project Lab.", []),
 ]
 
 LEVEL_ORDER = [EducationLevel.school, EducationLevel.college, EducationLevel.university]
@@ -70,11 +71,19 @@ def build_roadmap(db: Session, user: User) -> RoadmapOut:
     stages: list[RoadmapStage] = []
     current: str | None = None
     weights: list[int] = []
-    for key, title, desc, categories, phase in STAGES:
-        if phase is not None:
-            stages.append(RoadmapStage(key=key, title=title, description=desc, status="locked", percent=0,
-                                       skipped_by_assessment=False, courses=[], next_lesson=None,
-                                       available_in_phase=phase))
+    for key, title, desc, categories in STAGES:
+        if key == "projects":
+            reviewed = db.scalar(select(Project.id).where(
+                Project.user_id == user.id, Project.status == ProjectStatus.reviewed).limit(1)) is not None
+            if reviewed:
+                status = "completed"
+            elif current is None:
+                status, current = "current", key
+            else:
+                status = "upcoming"
+            # Not part of overall_percent, which counts lessons.
+            stages.append(RoadmapStage(key=key, title=title, description=desc, status=status, percent=100 if reviewed else 0,
+                                       skipped_by_assessment=False, courses=[], next_lesson=None))
             continue
         in_stage = [c for c in published if c.category in categories]
         # Courses with lessons first; if a stage only has "Coming soon" courses, show those so the plan is visible.

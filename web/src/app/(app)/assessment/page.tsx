@@ -41,7 +41,7 @@ export default function AssessmentsPage() {
 
       <section aria-labelledby="topic-tests">
         <h2 id="topic-tests" className="mb-3 font-semibold">
-          Topic tests for your level
+          Topic tests
         </h2>
         {others.length ? (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -64,7 +64,7 @@ export default function AssessmentsPage() {
             ))}
           </div>
         ) : (
-          <EmptyState icon={<ClipboardCheck className="size-7" />} title="No topic tests for your level yet" />
+          <EmptyState icon={<ClipboardCheck className="size-7" />} title="No topic tests yet" />
         )}
       </section>
     </div>

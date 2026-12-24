@@ -18,7 +18,7 @@ export function CourseCard({ course: c, showLevel = false }: { course: Course; s
           {c.coming_soon && <Badge>Coming soon</Badge>}
         </div>
       </div>
-      <p className="mt-1.5 line-clamp-2 flex-1 text-sm text-muted">{c.description}</p>
+      <p className="mt-1.5 mb-auto line-clamp-2 text-sm text-muted">{c.description}</p>
       {c.coming_soon ? (
         <p className="mt-4 inline-flex items-center gap-1 text-xs text-muted">
           <Clock className="size-3.5" aria-hidden /> About {c.estimated_hours}h · outline and reading list ready

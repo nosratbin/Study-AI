@@ -97,7 +97,7 @@ function IconSlot({ keyId, children }: { keyId: string; children: ReactNode }) {
       animate={reduce ? { opacity: 1 } : "animate"}
       exit={reduce ? { opacity: 0 } : "exit"}
       transition={reduce ? { duration: 0.15 } : undefined}
-      className="inline-grid shrink-0 place-items-center overflow-hidden"
+      className={`inline-grid shrink-0 place-items-center overflow-hidden ${reduce ? "w-6" : ""}`}
     >
       {children}
     </motion.span>
