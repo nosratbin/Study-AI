@@ -29,6 +29,7 @@ from app.models import (
     Product,
     Project,
     ProjectChallenge,
+    SubscriptionPlan,
     User,
 )
 from app.models.enums import AssessmentKind, AssessmentTier, CertificateKind, PaymentStatus, ProductKind, ProjectStatus, Role
@@ -57,10 +58,11 @@ def entitlement(db: Session, user: User, product: Product, target: str = "") -> 
                                                Entitlement.target == target, Entitlement.revoked_at.is_(None)))
 
 
-def plan_includes(db: Session, user: User, product: Product) -> bool:
+def plan_includes(db: Session, user: User, product: Product, plan: SubscriptionPlan | None = None) -> bool:
+    """Pass the student's effective `plan` when checking several products, so it is looked up once."""
     if not product.included_in_plans or user.role != Role.student:
         return False
-    plan = billing.effective_plan(db, user)
+    plan = plan or billing.effective_plan(db, user)
     return bool(plan and plan.slug in product.included_in_plans)
 
 

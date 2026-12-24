@@ -22,9 +22,14 @@ def _audit(db, request: Request, actor: User, action: str, o: Opportunity, detai
                     details=details or {}, ip=client_ip(request)))
 
 
-def _out(db, o: Opportunity) -> OpportunityAdminOut:
+def _saved_counts(db, ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    return dict(db.execute(select(SavedOpportunity.opportunity_id, func.count()).where(SavedOpportunity.opportunity_id.in_(ids))
+                           .group_by(SavedOpportunity.opportunity_id)).all())
+
+
+def _out(db, o: Opportunity, saved: dict[uuid.UUID, int] | None = None) -> OpportunityAdminOut:
     verifier = db.get(User, o.verified_by) if o.verified_by else None
-    saved_count = db.scalar(select(func.count()).select_from(SavedOpportunity).where(SavedOpportunity.opportunity_id == o.id)) or 0
+    saved_count = (_saved_counts(db, [o.id]) if saved is None else saved).get(o.id, 0)
     return OpportunityAdminOut(
         id=str(o.id), title=o.title, description=o.description, category=o.category,
         category_label=CATEGORY_LABELS[o.category], provider=o.provider, eligibility=o.eligibility,
@@ -48,7 +53,9 @@ def list_all(admin: AdminUser, db: DbSession, status: VerificationStatus | None 
     q = select(Opportunity).order_by(Opportunity.updated_at.desc())
     if status:
         q = q.where(Opportunity.verification_status == status)
-    return [_out(db, o) for o in db.scalars(q).all()]
+    rows = db.scalars(q).all()
+    saved = _saved_counts(db, [o.id for o in rows])
+    return [_out(db, o, saved) for o in rows]
 
 
 @router.post("/opportunities", response_model=OpportunityAdminOut, status_code=201)

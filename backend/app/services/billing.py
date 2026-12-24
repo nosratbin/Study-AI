@@ -93,6 +93,19 @@ def effective_plan(db: Session, user: User) -> SubscriptionPlan | None:
     return plan_by_slug(db, FREE_SLUG)
 
 
+def effective_plans(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, SubscriptionPlan | None]:
+    """`effective_plan` for many students in three queries, for reports. Same rules; it never writes expiries."""
+    from app.services.institutions import covering_licenses  # institutions imports this module
+
+    # Later rows win, so the longest-running subscription is kept, as in current_subscription.
+    own = {s.user_id: s.plan for s in db.scalars(
+        select(Subscription).where(Subscription.user_id.in_(user_ids), Subscription.status == SubscriptionStatus.active,
+                                   Subscription.current_period_end > datetime.now(UTC)).order_by(Subscription.current_period_end))}
+    licensed = {uid: lic.plan for uid, lic in covering_licenses(db, user_ids).items()}
+    free = plan_by_slug(db, FREE_SLUG)
+    return {uid: max((p for p in (own.get(uid), licensed.get(uid)) if p), key=plan_rank, default=free) for uid in user_ids}
+
+
 def plan_allows(db: Session, user: User, flag: str) -> bool:
     """A yes/no plan feature kept in `limits` (advanced_assessments, learning_analytics, priority_reviews)."""
     plan = effective_plan(db, user)
@@ -102,12 +115,15 @@ def plan_allows(db: Session, user: User, flag: str) -> bool:
 def ai_daily_limit(db: Session, user: User) -> int:
     """AI Tutor messages a day: the plan's limit, never above the global AI_MESSAGES_PER_DAY cap. Staff use the cap."""
     s = get_settings()
-    cap = s.ai_messages_per_day
     if user.is_guest:
-        return min(cap, s.guest_ai_messages_per_day)
+        return min(s.ai_messages_per_day, s.guest_ai_messages_per_day)
     if user.role != Role.student:
-        return cap
-    plan = effective_plan(db, user)
+        return s.ai_messages_per_day
+    return plan_daily_limit(effective_plan(db, user))
+
+
+def plan_daily_limit(plan: SubscriptionPlan | None) -> int:
+    cap = get_settings().ai_messages_per_day
     limit = (plan.limits or {}).get("ai_messages_per_day") if plan else None
     return min(cap, int(limit)) if isinstance(limit, int) and limit > 0 else cap
 

@@ -7,8 +7,8 @@ import pytest
 
 from app.core.security import create_token, hash_password
 from app.main import app
-from app.models import AuditLog, Course, MoodCheckin, Role, SkillRecord, SupportRequest, SupportResource, TeacherProfile, User
-from app.models.enums import VerificationStatus
+from app.models import AuditLog, Certificate, Course, LearningProgress, MoodCheckin, Role, SkillRecord, SupportRequest, SupportResource, TeacherProfile, User
+from app.models.enums import ProgressStatus, VerificationStatus
 from app.seed import seed_courses
 from app.seed_challenges import seed_challenges
 from app.services.llm import get_llm
@@ -177,6 +177,22 @@ def test_share_link_shows_only_public_items_and_can_be_revoked(client, db_sessio
     assert client.get(f"/api/public/passport/{new}").status_code == 200
     client.put("/api/skills/passport/share", json={"enabled": False})
     assert client.get(f"/api/public/passport/{new}").status_code == 404
+
+
+def test_passport_issues_a_missing_certificate_once(client, db_session):
+    seed_courses(db_session)
+    student(client)
+    user = db_session.query(User).filter_by(email="ayesha@example.com").one()
+    done, half = [c for c in db_session.query(Course).order_by(Course.order_index) if len(c.lessons) > 1][:2]
+    for lesson in [*done.lessons, half.lessons[0]]:  # finished before certificates existed
+        db_session.add(LearningProgress(user_id=user.id, course_id=lesson.course_id, lesson_id=lesson.id, status=ProgressStatus.completed, percent=100))
+    db_session.commit()
+
+    first = client.get("/api/skills/passport").json()
+    assert [c["title"] for c in first["courses"]] == [done.title] and first["courses"][0]["certificate_code"]
+    assert [(c["title"], c["certificate_code"]) for c in first["in_progress_courses"]] == [(half.title, None)]
+    assert client.get("/api/skills/passport").json()["courses"] == first["courses"]
+    assert db_session.query(Certificate).filter_by(user_id=user.id).count() == 1
 
 
 def test_minor_public_passport_hides_surname_and_school(client, db_session):

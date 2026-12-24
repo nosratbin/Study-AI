@@ -7,8 +7,18 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.main import app
-from app.models import AIConversation, AIMessage, Expense, InstitutionLicense, Institution, Payment, Role, Subscription, User
-from app.models.enums import BillingCycle, ChatRole, ExpenseCategory, PaymentProvider, PaymentStatus, SubscriptionStatus
+from app.models import AIConversation, AIMessage, Expense, Institution, InstitutionLicense, InstitutionMember, Payment, Role, Subscription, User
+from app.models.enums import (
+    BillingCycle,
+    ChatRole,
+    ExpenseCategory,
+    InstitutionKind,
+    InstitutionStatus,
+    MemberRole,
+    PaymentProvider,
+    PaymentStatus,
+    SubscriptionStatus,
+)
 from app.seed_plans import seed_plans
 from app.services import billing, forecast, intelligence
 from app.services.llm import get_llm
@@ -140,6 +150,39 @@ def chat(db, user: User, n: int, tokens: int = 1000, when: datetime | None = Non
         db.add(AIMessage(conversation_id=conv.id, role=ChatRole.assistant, content="answer", tokens=tokens,
                          created_at=when + timedelta(seconds=2 * i + 1)))
     db.commit()
+
+
+def test_bulk_plan_lookup_matches_the_single_one(db_session, plans):
+    now, day = datetime.now(UTC), datetime.now(DHAKA).date()
+    plus, pro = billing.plan_by_slug(db_session, "plus"), billing.plan_by_slug(db_session, "pro")
+    users = {n: make_student(db_session, f"{n}@example.com") for n in ("free", "pays", "lapsed", "licensed", "both", "unverified", "ended", "teaches")}
+    paid(db_session, users["pays"], "plus", now - timedelta(days=3))
+    paid(db_session, users["both"], "pro", now - timedelta(days=3))
+    paid(db_session, users["lapsed"], "pro", now - timedelta(days=60)).status = SubscriptionStatus.active  # not expired by a visit yet
+
+    def school(name, status, *licences):
+        inst = Institution(name=name, kind=InstitutionKind.school, status=status, join_code=name)
+        db_session.add(inst)
+        db_session.flush()
+        for plan, start, end in licences:
+            db_session.add(InstitutionLicense(institution_id=inst.id, plan_id=plan.id, seats=10, starts_on=day + timedelta(days=start),
+                                              ends_on=day + timedelta(days=end)))
+        return inst
+
+    good = school("GOOD", InstitutionStatus.verified, (pro, -30, 30), (plus, -5, 60))  # the newest running licence counts
+    for name, inst in (("licensed", good), ("both", good), ("teaches", good),
+                       ("unverified", school("WAIT", InstitutionStatus.pending, (pro, -5, 30))),
+                       ("ended", school("OVER", InstitutionStatus.verified, (pro, -60, -1)))):
+        db_session.add(InstitutionMember(institution_id=inst.id, user_id=users[name].id,
+                                         role=MemberRole.teacher if name == "teaches" else MemberRole.student))
+    db_session.commit()
+
+    bulk = billing.effective_plans(db_session, [u.id for u in users.values()])
+    got = {n: bulk[u.id].slug for n, u in users.items()}
+    assert got == {"free": "free", "pays": "plus", "lapsed": "free", "licensed": "plus", "both": "pro", "unverified": "free",
+                   "ended": "free", "teaches": "free"}
+    assert got == {n: billing.effective_plan(db_session, u).slug for n, u in users.items()}
+    assert billing.effective_plans(db_session, []) == {}
 
 
 def test_ai_costs_by_plan_limits_and_cost_sources(client, db_session, plans):

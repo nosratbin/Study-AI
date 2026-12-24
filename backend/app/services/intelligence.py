@@ -51,16 +51,13 @@ def ai_costs(db: Session, days: int = 30, rate_per_million: float | None = None)
             series[day]["messages"] += 1
             series[day]["tokens"] += tokens or 0
 
-    users = {u.id: u for u in db.scalars(select(User).where(User.id.in_(list(per_user))))} if per_user else {}
+    user_plans = billing.effective_plans(db, list(per_user))
     plans: dict[str, dict] = defaultdict(lambda: {"students": 0, "messages": 0, "tokens": 0, "price_monthly": 0,
                                                   "limit": None, "limit_days": 0, "students_at_limit": 0})
     for uid, u in per_user.items():
-        user = users.get(uid)
-        if not user:
-            continue
-        plan = billing.effective_plan(db, user)
+        plan = user_plans[uid]
         name = plan.name if plan else "Free"
-        limit = billing.ai_daily_limit(db, user)
+        limit = billing.plan_daily_limit(plan)
         p = plans[name]
         p["students"] += 1
         p["messages"] += u["messages"]

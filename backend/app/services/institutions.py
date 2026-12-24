@@ -171,6 +171,21 @@ def covering_license(db: Session, user: User) -> InstitutionLicense | None:
     return active_license(db, m.institution_id)
 
 
+def covering_licenses(db: Session, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, InstitutionLicense]:
+    """`covering_license` for many students in one query. Pass students only."""
+    on = today()
+    rows = db.execute(
+        select(InstitutionMember.user_id, InstitutionLicense)
+        .join(InstitutionLicense, InstitutionLicense.institution_id == InstitutionMember.institution_id)
+        .join(Institution, Institution.id == InstitutionMember.institution_id)
+        .where(InstitutionMember.user_id.in_(user_ids), InstitutionMember.role == MemberRole.student,
+               Institution.status == InstitutionStatus.verified, InstitutionLicense.canceled_at.is_(None),
+               InstitutionLicense.starts_on <= on, InstitutionLicense.ends_on >= on)
+        .order_by(InstitutionLicense.starts_on)  # later rows win: the newest licence, as in active_license
+    )
+    return {uid: lic for uid, lic in rows}
+
+
 # ---------- joining ----------
 
 

@@ -128,13 +128,14 @@ def _skills(courses: list[CompletedCourse], projects: list[PassportProject], rec
 
 def build_passport(db: Session, user: User) -> PassportOut:
     profile = user.student_profile
-    # Backfill: courses finished before certificates existed still get one.
-    for course in db.scalars(select(Course).where(Course.id.in_(
-            select(LearningProgress.course_id).where(LearningProgress.user_id == user.id)))).all():
-        issue_certificate_if_complete(db, user.id, course)
-    db.commit()
-
     complete, partial = _courses(db, user.id)
+    # Backfill: courses finished before certificates existed still get one.
+    missing = [uuid.UUID(c.course_id) for c in complete if not c.certificate_code]
+    if missing:
+        for course in db.scalars(select(Course).where(Course.id.in_(missing))).all():
+            issue_certificate_if_complete(db, user.id, course)
+        db.commit()
+        complete, partial = _courses(db, user.id)
     results = db.execute(
         select(AssessmentResult, Assessment.title).join(Assessment, Assessment.id == AssessmentResult.assessment_id)
         .where(AssessmentResult.user_id == user.id).order_by(AssessmentResult.completed_at.desc()).limit(10)

@@ -13,7 +13,7 @@ from sqlalchemy.orm import selectinload
 from app.core.deps import AdminUser, CurrentUser, DbSession, StudentUser
 from app.core.errors import ApiError
 from app.core.rate_limit import client_ip, rate_limit
-from app.models import Academy, Assessment, AssessmentQuestion, AuditLog, Course, Product, Project, User
+from app.models import Academy, Assessment, AssessmentQuestion, AuditLog, Course, Product, Project, SubscriptionPlan, User
 from app.models.enums import AssessmentKind
 from app.schemas.commerce import (
     AcademyCard,
@@ -33,7 +33,7 @@ from app.schemas.commerce import (
     QuestionUpdate,
     VerificationOut,
 )
-from app.services import commerce
+from app.services import billing, commerce
 from app.services.billing import aware
 from app.services.learning import course_card, lesson_counts, load_progress
 
@@ -51,11 +51,11 @@ def product_out(p: Product) -> ProductOut:
                       currency=p.currency, included_in_plans=list(p.included_in_plans or []), is_active=p.is_active)
 
 
-def access_out(db, user: User, product: Product | None, target: str = "") -> Access:
+def access_out(db, user: User, product: Product | None, target: str = "", plan: SubscriptionPlan | None = None) -> Access:
     if not product:
         return Access(product=None, owned=False, via_plan=False, has_access=False)
     owned = commerce.entitlement(db, user, product, target) is not None
-    via_plan = commerce.plan_includes(db, user, product)
+    via_plan = commerce.plan_includes(db, user, product, plan)
     return Access(product=product_out(product), owned=owned, via_plan=via_plan, has_access=owned or via_plan)
 
 
@@ -76,11 +76,9 @@ def exam_out(db, user: User, a: Assessment) -> ExamInfo:
                     best_percent=best, can_start=reason is None, blocked_reason=None if passed else reason)
 
 
-def academy_card(db, user: User, a: Academy, detail: bool = False) -> AcademyCard | AcademyDetail:
+def academy_card(db, user: User, a: Academy, counts: dict, plan: SubscriptionPlan | None, detail: bool = False) -> AcademyCard | AcademyDetail:
     courses = commerce.academy_courses(db, a)
-    counts = lesson_counts(db)
     available = [c for c in courses if counts.get(c.id)]
-    progress = load_progress(db, user.id)
     certs = commerce.completion_certificates(db, user, [c.id for c in available])
     cert = commerce.academy_certificate(db, user, a)
     levels = [c.competency.value for c in courses if c.competency]
@@ -88,10 +86,11 @@ def academy_card(db, user: User, a: Academy, detail: bool = False) -> AcademyCar
         slug=a.slug, name=a.name, summary=a.summary, competencies=list(dict.fromkeys(levels)), course_count=len(courses),
         available_count=len(available), coming_soon=not available,
         percent=round(100 * len(certs) / len(available)) if available else 0,
-        access=access_out(db, user, commerce.academy_product(db, a)), certificate_code=cert.certificate_code if cert else None,
+        access=access_out(db, user, commerce.academy_product(db, a), plan=plan), certificate_code=cert.certificate_code if cert else None,
     )
     if not detail:
         return AcademyCard(**data)
+    progress = load_progress(db, user.id)
     exam = commerce.academy_exam(db, a)
     challenge = commerce.capstone(db, a)
     capstone = None
@@ -128,13 +127,14 @@ def _product(db, slug: str) -> Product:
 @router.get("/academies", response_model=list[AcademyCard])
 def list_academies(user: CurrentUser, db: DbSession):
     rows = db.scalars(select(Academy).where(Academy.is_published.is_(True)).order_by(Academy.order_index)).all()
-    cards = [academy_card(db, user, a) for a in rows]
+    counts, plan = lesson_counts(db), billing.effective_plan(db, user)
+    cards = [academy_card(db, user, a, counts, plan) for a in rows]
     return sorted(cards, key=lambda c: c.coming_soon)  # open academies first, stable within each group
 
 
 @router.get("/academies/{slug}", response_model=AcademyDetail)
 def get_academy(slug: str, user: CurrentUser, db: DbSession):
-    return academy_card(db, user, _academy(db, slug), detail=True)
+    return academy_card(db, user, _academy(db, slug), lesson_counts(db), billing.effective_plan(db, user), detail=True)
 
 
 @router.get("/products", response_model=list[ProductOut])

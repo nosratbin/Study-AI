@@ -128,6 +128,9 @@ def test_save_and_track_application(client, db_session):
     assert client.post(f"/api/opportunities/{o['id']}/save").json()["saved"] is True
     assert client.post(f"/api/opportunities/{o['id']}/save").status_code == 200  # idempotent
     assert len(client.get("/api/opportunities/saved").json()) == 1
+    other = create(client, h, title="Nobody Saved This")
+    counts = {x["id"]: x["saved_count"] for x in client.get("/api/admin/opportunities", headers=h).json()}
+    assert counts == {o["id"]: 1, other["id"]: 0}
     dash = client.get("/api/students/dashboard").json()
     assert any(d.get("title") == BODY["title"] for d in dash.get("upcoming_deadlines", []))
 
