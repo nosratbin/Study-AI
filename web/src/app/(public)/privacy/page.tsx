@@ -82,7 +82,10 @@ const SECTIONS: LegalSection[] = [
           We use Groq, Google (Gemini) and Z.ai, and a message may go to any of them. These providers process the text to produce a
           reply.
         </p>
-        <p>Please don&apos;t share passwords, phone numbers or other private details in tutor chats. You can delete a chat at any time.</p>
+        <p>
+          Please don&apos;t share passwords, phone numbers or other private details in tutor chats. You can delete a chat at any time:
+          we erase its text and title, and keep only when messages were sent and how much AI they used, for daily limits and costs.
+        </p>
       </>
     ),
   },
@@ -209,7 +212,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      updated="19 November 2026"
+      updated="24 December 2026"
       intro={<p>This policy explains what IccheGhuri collects when you use it, why, who can see it, and the choices you have.</p>}
       sections={SECTIONS}
     />

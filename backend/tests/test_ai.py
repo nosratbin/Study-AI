@@ -3,7 +3,7 @@ from sqlalchemy.dialects import postgresql
 
 from app.core.config import get_settings
 from app.main import app
-from app.models import AIMessage, Course, KnowledgeChunk
+from app.models import AIConversation, AIMessage, Course, KnowledgeChunk
 from app.seed import seed_courses
 from app.services.llm import get_llm
 from app.services.rag import chunk_text, ingest_lessons, retrieve, vector_distance
@@ -102,8 +102,36 @@ def test_delete_conversation(client, llm, db_session):
     _student(client)
     conv_id = client.post("/api/ai/chat", json={"message": "hello"}).json()["conversation"]["id"]
     assert client.delete(f"/api/ai/conversations/{conv_id}").status_code == 204
-    assert db_session.query(AIMessage).count() == 0
+    assert [(m.content, m.sources) for m in db_session.query(AIMessage)] == [("", []), ("", [])]  # the text is gone
+    assert db_session.query(AIConversation).one().title == ""
+    assert client.get("/api/ai/conversations").json() == []
     assert client.get(f"/api/ai/conversations/{conv_id}/messages").status_code == 404
+    assert client.post("/api/ai/chat", json={"message": "x", "conversation_id": conv_id}).status_code == 404
+    assert client.delete(f"/api/ai/conversations/{conv_id}").status_code == 404
+
+
+def test_deleting_chats_does_not_reset_the_daily_limit(client, llm, monkeypatch):
+    _student(client)
+    monkeypatch.setattr(get_settings(), "ai_messages_per_day", 1)
+    conv_id = client.post("/api/ai/chat", json={"message": "hello"}).json()["conversation"]["id"]
+    client.delete(f"/api/ai/conversations/{conv_id}")
+    assert client.get("/api/ai/status").json()["used_today"] == 1
+    assert client.post("/api/ai/chat", json={"message": "again"}).json()["error"]["code"] == "ai_daily_limit"
+
+
+def test_chat_deleted_while_the_ai_answers_stores_nothing(client, llm, db_session, monkeypatch):
+    _student(client)
+    conv_id = client.post("/api/ai/chat", json={"message": "hello"}).json()["conversation"]["id"]
+    generate = llm.generate
+
+    def slow(*args, **kwargs):
+        client.delete(f"/api/ai/conversations/{conv_id}")
+        return generate(*args, **kwargs)
+
+    monkeypatch.setattr(llm, "generate", slow)
+    assert client.post("/api/ai/chat", json={"message": "private", "conversation_id": conv_id}).status_code == 404
+    db_session.expire_all()
+    assert {m.content for m in db_session.query(AIMessage)} == {""}
 
 
 def test_message_validation(client, llm):

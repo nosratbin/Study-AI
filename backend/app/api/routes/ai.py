@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select, update
 
 from app.core.config import get_settings
 from app.core.deps import CurrentUser, DbSession
@@ -66,7 +66,7 @@ def _check_limits(db, user: User) -> None:
 
 def _own_conversation(db, user: User, conversation_id: uuid.UUID) -> AIConversation:
     conv = db.get(AIConversation, conversation_id)
-    if not conv or conv.user_id != user.id:
+    if not conv or conv.user_id != user.id or conv.deleted_at:
         raise ApiError(404, "conversation_not_found", "Conversation not found.")
     return conv
 
@@ -139,6 +139,9 @@ def chat(body: ChatIn, user: CurrentUser, db: DbSession, llm: LLM):
         db.add(conv)
         db.flush()
     else:
+        db.refresh(conv, with_for_update=True)
+        if conv.deleted_at:  # deleted while the AI was answering: don't store new text in it
+            raise ApiError(404, "conversation_not_found", "Conversation not found.")
         conv.language = language
         conv.updated_at = utcnow()
     now = utcnow()
@@ -152,7 +155,7 @@ def chat(body: ChatIn, user: CurrentUser, db: DbSession, llm: LLM):
 
 @router.get("/conversations", response_model=list[ConversationOut])
 def list_conversations(user: CurrentUser, db: DbSession):
-    convs = db.scalars(select(AIConversation).where(AIConversation.user_id == user.id)
+    convs = db.scalars(select(AIConversation).where(AIConversation.user_id == user.id, AIConversation.deleted_at.is_(None))
                        .order_by(AIConversation.updated_at.desc()).limit(50)).all()
     return [_conv_out(c) for c in convs]
 
@@ -168,8 +171,10 @@ def conversation_messages(conversation_id: uuid.UUID, user: CurrentUser, db: DbS
 @router.delete("/conversations/{conversation_id}", status_code=204, response_class=Response)
 def delete_conversation(conversation_id: uuid.UUID, user: CurrentUser, db: DbSession):
     conv = _own_conversation(db, user, conversation_id)
-    db.execute(delete(AIMessage).where(AIMessage.conversation_id == conv.id))
-    db.delete(conv)
+    # The text goes for good. The rows stay, or deleting chats would reset the daily limit and hide AI costs.
+    conv.title, conv.course_id, conv.deleted_at = "", None, utcnow()
+    db.flush()  # locks the chat first, so a reply being saved now is erased or refused
+    db.execute(update(AIMessage).where(AIMessage.conversation_id == conv.id).values(content="", sources=[]))
     db.commit()
     return Response(status_code=204)
 
